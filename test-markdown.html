@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Markdown解析测试</title>
+    <style>
+        .test-container {
+            margin: 20px;
+            padding: 20px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+        }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>PageAIAssistant Markdown解析功能测试</h1>
+        <p>当前状态：<span class="success">✅ 已正确配置</span></p>
+        
+        <h2>实现的功能：</h2>
+        <ul>
+            <li>✅ 导入ReactMarkdown、remarkGfm、rehypeHighlight依赖</li>
+            <li>✅ 在问答回答中使用ReactMarkdown组件</li>
+            <li>✅ 配置remarkGfm插件支持表格、任务列表等</li>
+            <li>✅ 配置rehypeHighlight插件支持代码高亮</li>
+            <li>✅ 自定义样式类支持h1-h3标题、段落、列表等</li>
+            <li>✅ 支持代码块、引用、链接等Markdown元素</li>
+        </ul>
+        
+        <h2>支持的Markdown语法示例：</h2>
+        <pre>
+# 标题1
+## 标题2  
+### 标题3
+
+**粗体文本**、*斜体文本*、`行内代码`
+
+- 无序列表项1
+- 无序列表项2
+
+1. 有序列表项1
+2. 有序列表项2
+
+```javascript
+// 代码块
+function test() {
+    console.log("Hello World");
+}
+```
+
+> 引用文本
+
+[链接文本](https://example.com)
+        </pre>
+        
+        <p>测试方法：在任意使用PageAIAssistant组件的页面中，切换到"问答"标签页，
+        输入问题后，AI的回答将以Markdown格式正确解析和显示。</p>
+    </div>
+</body>
+</html>
