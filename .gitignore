@@ -22,3 +22,25 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Large files
+offline/
+
+# Install and deployment files
+install/
+node/
+tools/
+安装程序构建说明.md
+部署说明.md
+快速部署指南.md
+快速启动服务器_增强版_修复4.bat
+快速启动服务器_增强版_修复4.py
+一键安装_本地资源版.py
+
+# IDE and local files
+.trae/
+统一产品文档.md
+sidebar-collapse-implementation.md
+sidebar-collapse-test.md
+test-markdown.html
+requirements.txt
