@@ -1,0 +1,695 @@
+/* 自定义样式 - 现代化设计 */
+
+/* 全局样式重置和基础设置 */
+:root {
+    --primary-color: #4f46e5; /* 主色调 - 紫色 */
+    --secondary-color: #06b6d4; /* 辅助色 - 青色 */
+    --success-color: #10b981; /* 成功色 - 绿色 */
+    --warning-color: #f59e0b; /* 警告色 - 橙色 */
+    --danger-color: #ef4444; /* 危险色 - 红色 */
+    --info-color: #3b82f6; /* 信息色 - 蓝色 */
+    --light-color: #f8fafc; /* 浅色 */
+    --dark-color: #1e293b; /* 深色 */
+    --gray-color: #64748b; /* 灰色 */
+    --border-color: #e2e8f0; /* 边框色 */
+    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+    --border-radius-sm: 0.375rem;
+    --border-radius-md: 0.5rem;
+    --border-radius-lg: 0.75rem;
+    --border-radius-xl: 1rem;
+    --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 页面标题 */
+h1 {
+    font-weight: 700;
+    color: var(--dark-color);
+    font-size: 2.5rem;
+    margin-bottom: 1.5rem;
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+/* 页面背景 */
+body {
+    background-color: var(--light-color);
+    color: var(--dark-color);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    line-height: 1.6;
+}
+
+/* 卡片样式 - 现代化设计 */
+.card {
+    box-shadow: var(--shadow-md);
+    border-radius: var(--border-radius-lg);
+    transition: var(--transition);
+    border: 1px solid var(--border-color);
+    background-color: white;
+    overflow: hidden;
+}
+
+.card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-xl);
+    border-color: var(--primary-color);
+}
+
+/* 卡片头部样式 */
+.card-header {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: white;
+    font-weight: 600;
+    padding: 1rem 1.25rem;
+    border-bottom: none;
+    border-radius: var(--border-radius-lg) var(--border-radius-lg) 0 0;
+}
+
+/* 卡片标题样式 */
+.card-title {
+    font-weight: 700;
+    color: var(--dark-color);
+    margin-bottom: 0.75rem;
+}
+
+/* 导航栏样式 - 现代化设计 */
+.navbar {
+    background: white;
+    box-shadow: var(--shadow-md);
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.navbar-brand {
+    font-weight: 700;
+    font-size: 1.5rem;
+    color: var(--primary-color) !important;
+    transition: var(--transition);
+}
+
+.navbar-brand:hover {
+    transform: scale(1.05);
+}
+
+.nav-link {
+    color: var(--dark-color) !important;
+    font-weight: 500;
+    margin-right: 1rem;
+    padding: 0.5rem 0.75rem !important;
+    border-radius: var(--border-radius-md);
+    transition: var(--transition);
+}
+
+.nav-link:hover {
+    background-color: var(--primary-color);
+    color: white !important;
+    transform: translateY(-2px);
+}
+
+.nav-link.active {
+    background-color: var(--primary-color);
+    color: white !important;
+    box-shadow: var(--shadow-sm);
+}
+
+/* 表格样式 - 现代化设计 */
+.table {
+    border-radius: var(--border-radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+    background: white;
+}
+
+.table th {
+    background: linear-gradient(135deg, var(--dark-color), #334155);
+    color: white;
+    font-weight: 600;
+    padding: 1rem;
+    text-align: left;
+    border-bottom: none;
+}
+
+.table td {
+    padding: 1rem;
+    border-bottom: 1px solid var(--border-color);
+    transition: var(--transition);
+}
+
+.table-hover tbody tr:hover {
+    background-color: #f1f5f9;
+    transform: scale(1.01);
+}
+
+.table-striped tbody tr:nth-of-type(odd) {
+    background-color: #f8fafc;
+}
+
+/* 按钮样式 - 现代化设计 */
+.btn {
+    border-radius: var(--border-radius-md);
+    font-weight: 600;
+    transition: var(--transition);
+    padding: 0.5rem 1rem;
+    border: none;
+    box-shadow: var(--shadow-sm);
+    text-transform: none;
+    font-size: 0.9rem;
+}
+
+.btn:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: white;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.btn-secondary {
+    background: linear-gradient(135deg, var(--gray-color), #94a3b8);
+    color: white;
+}
+
+.btn-success {
+    background: linear-gradient(135deg, var(--success-color), #059669);
+    color: white;
+}
+
+.btn-info {
+    background: linear-gradient(135deg, var(--info-color), #2563eb);
+    color: white;
+}
+
+.btn-warning {
+    background: linear-gradient(135deg, var(--warning-color), #d97706);
+    color: white;
+}
+
+.btn-danger {
+    background: linear-gradient(135deg, var(--danger-color), #dc2626);
+    color: white;
+}
+
+/* 徽章样式 - 现代化设计 */
+.badge {
+    font-weight: 600;
+    padding: 0.4em 0.8em;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+/* 页脚样式 */
+.footer {
+    margin-top: 3rem;
+    border-top: 1px solid var(--border-color);
+    background-color: white;
+    padding: 2rem 0;
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+}
+
+/* 统计卡片样式 - 现代化设计 */
+.card-stats {
+    text-align: center;
+    padding: 2rem;
+    background: linear-gradient(135deg, white, #f8fafc);
+    border-radius: var(--border-radius-xl);
+    box-shadow: var(--shadow-md);
+    transition: var(--transition);
+}
+
+.card-stats:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-xl);
+}
+
+.card-stats .card-title {
+    font-size: 3rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.card-stats .card-text {
+    font-size: 1.1rem;
+    opacity: 0.8;
+    font-weight: 500;
+    color: var(--gray-color);
+}
+
+/* 表单样式 - 现代化设计 */
+.form-control {
+    border-radius: var(--border-radius-md);
+    border: 2px solid var(--border-color);
+    padding: 0.75rem 1rem;
+    font-size: 0.95rem;
+    transition: var(--transition);
+    box-shadow: var(--shadow-sm);
+}
+
+.form-control:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+    outline: none;
+    transform: scale(1.02);
+}
+
+.form-label {
+    font-weight: 600;
+    color: var(--dark-color);
+    margin-bottom: 0.5rem;
+    display: block;
+}
+
+/* 输入组样式 */
+.input-group {
+    box-shadow: var(--shadow-sm);
+    border-radius: var(--border-radius-md);
+    overflow: hidden;
+}
+
+.input-group .form-control {
+    border-radius: 0;
+    border-right: none;
+    box-shadow: none;
+}
+
+.input-group .btn {
+    border-radius: 0;
+    border-left: none;
+    box-shadow: none;
+}
+
+/* 标签页样式 - 现代化设计 */
+.nav-tabs {
+    border-bottom: 2px solid var(--border-color);
+    margin-bottom: 1.5rem;
+    padding-bottom: 0.5rem;
+}
+
+.nav-tabs .nav-link {
+    border: none;
+    border-radius: var(--border-radius-md) var(--border-radius-md) 0 0;
+    margin-right: 0.5rem;
+    font-weight: 600;
+    color: var(--gray-color);
+    background: transparent;
+    padding: 0.75rem 1.5rem;
+    transition: var(--transition);
+}
+
+.nav-tabs .nav-link:hover {
+    background-color: #f1f5f9;
+    color: var(--primary-color);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
+}
+
+.nav-tabs .nav-link.active {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: white;
+    box-shadow: var(--shadow-md);
+}
+
+/* 徽章样式 - 彩色设计 */
+.badge.bg-primary {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+}
+
+.badge.bg-success {
+    background: linear-gradient(135deg, var(--success-color), #059669);
+}
+
+.badge.bg-warning {
+    background: linear-gradient(135deg, var(--warning-color), #d97706);
+}
+
+.badge.bg-danger {
+    background: linear-gradient(135deg, var(--danger-color), #dc2626);
+}
+
+.badge.bg-info {
+    background: linear-gradient(135deg, var(--info-color), #2563eb);
+}
+
+/* 预格式化文本样式 - 现代化设计 */
+pre {
+    background-color: #0f172a;
+    color: #e2e8f0;
+    padding: 1.5rem;
+    border-radius: var(--border-radius-lg);
+    border: 1px solid #334155;
+    max-height: 400px;
+    overflow-y: auto;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    box-shadow: var(--shadow-lg);
+}
+
+/* JSON语法高亮样式 */
+.json-highlight {
+    position: relative;
+}
+
+/* 折叠按钮样式 */
+.collapse-btn {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    color: #e2e8f0;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    transition: all 0.2s;
+}
+
+.collapse-btn:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+/* JSON语法高亮颜色 */
+.json-key {
+    color: #fbbf24; /* 键 - 黄色 */
+    font-weight: bold;
+}
+
+.json-string {
+    color: #34d399; /* 字符串 - 绿色 */
+}
+
+.json-number {
+    color: #60a5fa; /* 数字 - 蓝色 */
+}
+
+.json-boolean {
+    color: #a78bfa; /* 布尔值 - 紫色 */
+}
+
+.json-null {
+    color: #f472b6; /* null - 粉色 */
+}
+
+.json-punctuation {
+    color: #e2e8f0; /* 标点符号 - 白色 */
+}
+
+.json-array-bracket,
+.json-object-bracket {
+    color: #60a5fa; /* 括号 - 蓝色 */
+}
+
+/* 折叠内容样式 */
+.collapsible-content {
+    display: block;
+}
+
+.collapsible-content.collapsed {
+    display: none;
+}
+
+.collapsible-content.collapsed + .collapse-placeholder {
+    display: inline;
+}
+
+.collapse-placeholder {
+    color: #64748b;
+    font-style: italic;
+    display: none;
+    cursor: pointer;
+}
+
+.collapse-placeholder:hover {
+    text-decoration: underline;
+}
+
+/* 响应式调整 - 增强版 */
+@media (max-width: 768px) {
+    h1 {
+        font-size: 1.8rem;
+    }
+    
+    .card-stats .card-title {
+        font-size: 2rem;
+    }
+    
+    .row {
+        gap: 1rem;
+    }
+    
+    .col-md-3 {
+        margin-bottom: 1rem;
+    }
+    
+    .table {
+        font-size: 0.85rem;
+    }
+    
+    .table th, .table td {
+        padding: 0.75rem 0.5rem;
+    }
+}
+
+/* 加载动画 - 现代化设计 */
+.loading {
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    border: 3px solid rgba(79, 70, 229, 0.1);
+    border-radius: 50%;
+    border-top-color: var(--primary-color);
+    animation: spin 1s linear infinite;
+    margin: 0 auto;
+    display: block;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* 折叠面板样式 - 现代化设计 */
+.collapse {
+    transition: var(--transition);
+}
+
+.collapsing {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 信息卡片样式 - 彩色边框 */
+.card-info {
+    background-color: #f0f9ff;
+    border-left: 4px solid var(--info-color);
+    border-radius: var(--border-radius-md);
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.card-warning {
+    background-color: #fffbeb;
+    border-left: 4px solid var(--warning-color);
+    border-radius: var(--border-radius-md);
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.card-success {
+    background-color: #f0fdf4;
+    border-left: 4px solid var(--success-color);
+    border-radius: var(--border-radius-md);
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.card-danger {
+    background-color: #fef2f2;
+    border-left: 4px solid var(--danger-color);
+    border-radius: var(--border-radius-md);
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+/* 统计卡片样式 - 渐变背景 */
+.card.text-white.bg-primary {
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)) !important;
+    box-shadow: var(--shadow-md);
+    transition: var(--transition);
+}
+
+.card.text-white.bg-primary:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-xl);
+}
+
+.card.text-white.bg-success {
+    background: linear-gradient(135deg, var(--success-color), #059669) !important;
+    box-shadow: var(--shadow-md);
+    transition: var(--transition);
+}
+
+.card.text-white.bg-success:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-xl);
+}
+
+.card.text-white.bg-warning {
+    background: linear-gradient(135deg, var(--warning-color), #d97706) !important;
+    box-shadow: var(--shadow-md);
+    transition: var(--transition);
+}
+
+.card.text-white.bg-warning:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-xl);
+}
+
+.card.text-white.bg-info {
+    background: linear-gradient(135deg, var(--info-color), #2563eb) !important;
+    box-shadow: var(--shadow-md);
+    transition: var(--transition);
+}
+
+.card.text-white.bg-info:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-xl);
+}
+
+/* 时间戳样式 - 现代化设计 */
+.timestamp {
+    font-family: 'Courier New', Courier, monospace;
+    color: var(--gray-color);
+    font-size: 0.85rem;
+    background-color: #f1f5f9;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--border-radius-sm);
+    font-weight: 500;
+}
+
+/* 日志级别样式 - 彩色设计 */
+.log-level-info {
+    color: var(--info-color);
+    font-weight: 600;
+}
+
+.log-level-warn {
+    color: var(--warning-color);
+    font-weight: 600;
+}
+
+.log-level-error {
+    color: var(--danger-color);
+    font-weight: 600;
+}
+
+.log-level-debug {
+    color: var(--gray-color);
+    font-weight: 600;
+}
+
+/* 操作类型样式 - 彩色设计 */
+.operation-create {
+    color: var(--success-color);
+    font-weight: 600;
+}
+
+.operation-update {
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+.operation-delete {
+    color: var(--danger-color);
+    font-weight: 600;
+}
+
+.operation-read {
+    color: var(--info-color);
+    font-weight: 600;
+}
+
+/* 结果状态样式 - 彩色设计 */
+.result-success {
+    color: var(--success-color);
+    font-weight: 700;
+}
+
+.result-failure {
+    color: var(--danger-color);
+    font-weight: 700;
+}
+
+/* 滚动条样式 - 现代化设计 */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--primary-color);
+    border-radius: 9999px;
+    transition: var(--transition);
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #4338ca;
+    transform: scale(1.1);
+}
+
+/* 过渡动画 */
+* {
+    transition: var(--transition);
+}
+
+/* 选择文本样式 */
+::selection {
+    background-color: rgba(79, 70, 229, 0.2);
+    color: var(--primary-color);
+}
+
+/* 焦点样式 */
+*:focus {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+/* 禁用状态样式 */
+:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* 链接样式 */
+a {
+    color: var(--primary-color);
+    text-decoration: none;
+    font-weight: 500;
+    transition: var(--transition);
+}
+
+a:hover {
+    color: #4338ca;
+    text-decoration: underline;
+    transform: translateY(-1px);
+}

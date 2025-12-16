@@ -80,7 +80,7 @@ export class PredictionService {
 
     const lastDate = new Date(data[data.length - 1].date);
     const predictions: TimeSeriesData[] = [];
-    let lastSmoothed = smoothedData[smoothedData.length - 1];
+    const lastSmoothed = smoothedData[smoothedData.length - 1];
 
     for (let i = 1; i <= daysToPredict; i++) {
       const futureDate = new Date(lastDate);

@@ -26,7 +26,7 @@ export class TaskManager extends EventEmitter {
 
   async loadTasks() {
     try {
-      const tasksData = await this.dataStore.get('Tasks', 'tasks');
+      const tasksData = this.dataStore.getData('Tasks', 'tasks');
       if (tasksData) {
         this.tasks = new Map(Object.entries(tasksData));
       }
@@ -38,7 +38,7 @@ export class TaskManager extends EventEmitter {
   async saveTasks() {
     try {
       const tasksData = Object.fromEntries(this.tasks);
-      await this.dataStore.set('Tasks', 'tasks', tasksData);
+      await this.dataStore.saveData('Tasks', 'tasks', tasksData);
     } catch (error) {
       console.error('[TaskManager] 保存任务失败:', error);
     }
@@ -176,10 +176,9 @@ export class TaskManager extends EventEmitter {
         请以JSON格式返回，包含suggestions数组。
       `;
 
-      const response = await this.aiService.generateText(prompt);
-      const suggestions = JSON.parse(response);
-      
-      task.aiSuggestions = suggestions.suggestions || [];
+      const response = await this.aiService.callQwenModel(prompt, 'data-analyst');
+      // 由于返回的不是JSON，我们直接使用文本作为建议
+      task.aiSuggestions = [response];
       this.updateTask(task.id, { aiSuggestions: task.aiSuggestions });
       
       this.emit('aiSuggestionsGenerated', { taskId: task.id, suggestions: task.aiSuggestions });
@@ -208,14 +207,18 @@ export class TaskManager extends EventEmitter {
         3. 截止日期
         4. 任务依赖关系
         
-        请以JSON格式返回排序后的任务ID列表。
+        请直接返回排序后的任务ID列表，每行一个ID。
       `;
 
-      const response = await this.aiService.generateText(prompt);
-      const result = JSON.parse(response);
+      const response = await this.aiService.callQwenModel(prompt, 'data-analyst');
+      // 解析返回的文本，提取任务ID
+      const sortedTaskIds = response
+        .split('\n')
+        .map(line => line.trim())
+        .filter(line => line.startsWith('task_'));
       
-      if (result.sortedTaskIds) {
-        this.emit('tasksAutoPrioritized', { sortedTaskIds: result.sortedTaskIds });
+      if (sortedTaskIds.length > 0) {
+        this.emit('tasksAutoPrioritized', { sortedTaskIds });
       }
     } catch (error) {
       console.error('[TaskManager] 自动优先级排序失败:', error);

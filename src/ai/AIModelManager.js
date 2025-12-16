@@ -11,28 +11,41 @@ export class AIModelManager extends EventEmitter {
     this.isProcessingQueue = false;
     this.initialized = false;
     
-    // 模型配置
+    // 模型配置 - 优化版
     this.config = {
-      defaultModel: 'ollama/llama2',
-      fallbackModel: 'ollama/mistral',
-      maxCacheSize: 100,
+      defaultModel: 'openai/GLM-4.1V-9B-Thinking',
+      fallbackModel: 'openai/GLM-4.1V-9B-Thinking',
+      maxCacheSize: 500, // 增加缓存大小
       modelTimeout: 30000,
       retryAttempts: 3,
       retryDelay: 1000,
       enableCaching: true,
       enableFallback: true,
       enableLoadBalancing: true,
-      performanceTracking: true
+      performanceTracking: true,
+      // 新增：资源优化配置
+      enableModelAutoScaling: true,
+      enableModelLazyLoading: true,
+      enableModelPooling: true,
+      modelIdleTimeout: 300000, // 5分钟空闲超时
+      maxConcurrentModels: 3, // 最大并发模型数
+      // 新增：缓存优化配置
+      cacheTTL: 3600000, // 缓存1小时
+      cacheEvictionPolicy: 'LRU', // 最近最少使用策略
+      // 新增：模型选择优化
+      modelSelectionStrategy: 'auto', // 自动选择最佳模型
+      performanceTarget: 1000 // 目标响应时间（毫秒）
     };
     
-    // 支持的模型类型
+    // 支持的模型类型 - 按性能和能力分类
     this.supportedModels = new Set([
       'ollama/llama2', 'ollama/mistral', 'ollama/codellama',
       'ollama/gemma', 'ollama/phi3', 'ollama/qwen2', 'ollama/qwen3:0.6b',
-      'openai/gpt-3.5-turbo', 'openai/gpt-4', 'openai/gpt-4-turbo',
-      'claude/claude-3-haiku', 'claude/claude-3-sonnet', 'claude/claude-3-opus',
-      'gemini/gemini-pro', 'gemini/gemini-flash'
+      'openai/GLM-4.1V-9B-Thinking'
     ]);
+    
+    // 模型性能配置 - 新增
+    this.modelPerformance = new Map();
     
     // 性能指标
     this.performanceMetrics = {
@@ -42,8 +55,24 @@ export class AIModelManager extends EventEmitter {
       averageResponseTime: 0,
       modelUsageStats: new Map(),
       cacheHitRate: 0,
-      loadBalancingStats: new Map()
+      loadBalancingStats: new Map(),
+      // 新增：资源使用指标
+      activeModelCount: 0,
+      memoryUsage: 0,
+      cpuUsage: 0,
+      // 新增：缓存指标
+      cacheSize: 0,
+      cacheHitCount: 0,
+      cacheMissCount: 0
     };
+    
+    // 模型池管理
+    this.modelPool = new Map();
+    this.idleTimers = new Map();
+    this.modelMemoryUsage = new Map();
+    
+    // 缓存管理增强
+    this.cacheMetadata = new Map();
   }
 
   async initialize() {
@@ -137,11 +166,12 @@ export class AIModelManager extends EventEmitter {
         maxConcurrent: 5,
         timeout: 30000
       },
-      'openai/gpt-3.5-turbo': {
+      'openai/GLM-4.1V-9B-Thinking': {
         type: 'openai',
-        name: 'gpt-3.5-turbo',
-        endpoint: 'https://api.openai.com/v1/chat/completions',
-        apiKey: import.meta.env.VITE_OPENAI_API_KEY,
+        name: 'THUDM/GLM-4.1V-9B-Thinking',
+        endpoint: 'https://api.siliconflow.cn/v1',
+        apiKey: 'sk-zuqkwcjlqplwpqjlfeomxrcwfgxuwfohibjvlbtxbhcalcfi',
+        baseURL: 'https://api.siliconflow.cn/v1',
         parameters: {
           temperature: 0.7,
           top_p: 0.9,
@@ -149,26 +179,9 @@ export class AIModelManager extends EventEmitter {
           presence_penalty: 0.1,
           frequency_penalty: 0.1
         },
-        capabilities: ['chat', 'completion', 'analysis', 'reasoning', 'translation'],
-        contextWindow: 16384,
-        maxConcurrent: 10,
-        timeout: 30000
-      },
-      'openai/gpt-4': {
-        type: 'openai',
-        name: 'gpt-4',
-        endpoint: 'https://api.openai.com/v1/chat/completions',
-        apiKey: import.meta.env.VITE_OPENAI_API_KEY,
-        parameters: {
-          temperature: 0.7,
-          top_p: 0.9,
-          max_tokens: 4096,
-          presence_penalty: 0.1,
-          frequency_penalty: 0.1
-        },
-        capabilities: ['chat', 'completion', 'analysis', 'reasoning', 'translation', 'code'],
+        capabilities: ['chat', 'completion', 'analysis', 'reasoning', 'translation', 'code', 'vision'],
         contextWindow: 32768,
-        maxConcurrent: 5,
+        maxConcurrent: 10,
         timeout: 60000
       }
     };
@@ -178,6 +191,9 @@ export class AIModelManager extends EventEmitter {
     }
   }
 
+  /**
+   * 加载模型 - 优化版，支持模型池管理和懒加载
+   */
   async loadModel(modelName, priority = 'normal') {
     if (!this.supportedModels.has(modelName)) {
       throw new Error(`不支持的模型: ${modelName}`);
@@ -194,9 +210,41 @@ export class AIModelManager extends EventEmitter {
       return existingJob.promise;
     }
 
-    // 如果模型已加载，直接返回
+    // 如果模型已加载，更新访问时间并返回
     if (this.models.has(modelName) && this.models.get(modelName).status === 'loaded') {
-      return this.models.get(modelName);
+      const model = this.models.get(modelName);
+      model.lastAccessed = Date.now();
+      
+      // 重置空闲计时器
+      this.resetIdleTimer(modelName);
+      
+      return model;
+    }
+
+    // 如果启用了模型池，尝试从池中获取
+    if (this.config.enableModelPooling && this.modelPool.has(modelName)) {
+      const pooledModel = this.modelPool.get(modelName);
+      this.modelPool.delete(modelName);
+      this.models.set(modelName, pooledModel);
+      
+      // 重置空闲计时器
+      this.resetIdleTimer(modelName);
+      
+      return pooledModel;
+    }
+
+    // 检查并发模型限制
+    if (this.config.enableModelAutoScaling) {
+      const activeModels = Array.from(this.models.values())
+        .filter(model => model.status === 'loaded').length;
+      
+      if (activeModels >= this.config.maxConcurrentModels) {
+        // 超过并发限制，尝试释放空闲模型或返回备用模型
+        await this.releaseIdleModels();
+        
+        // 如果仍超过限制，返回性能更好的小模型
+        return this.getAlternativeModel(modelName);
+      }
     }
 
     // 创建加载任务
@@ -214,6 +262,82 @@ export class AIModelManager extends EventEmitter {
     });
 
     return loadJob.promise;
+  }
+  
+  /**
+   * 获取替代模型 - 当目标模型资源不足时
+   */
+  async getAlternativeModel(preferredModel) {
+    // 根据性能和资源消耗返回合适的替代模型
+    const alternativeModels = [
+      'ollama/qwen3:0.6b', // 轻量级模型
+      'ollama/phi3', // 快速模型
+      'gemini/gemini-flash' // 云端快速模型
+    ];
+    
+    // 选择第一个可用的替代模型
+    for (const modelName of alternativeModels) {
+      if (this.supportedModels.has(modelName) && this.modelConfigs.has(modelName)) {
+        return this.loadModel(modelName, 'high');
+      }
+    }
+    
+    // 如果没有可用替代模型，返回默认模型
+    return this.loadModel(this.config.defaultModel, 'high');
+  }
+  
+  /**
+   * 释放空闲模型 - 支持自动资源管理
+   */
+  async releaseIdleModels() {
+    const now = Date.now();
+    const idleModels = Array.from(this.models.entries())
+      .filter(([_, model]) => {
+        return model.status === 'loaded' && 
+               model.lastAccessed && 
+               (now - model.lastAccessed > this.config.modelIdleTimeout);
+      });
+    
+    // 释放空闲模型到模型池
+    for (const [modelName, model] of idleModels) {
+      if (this.config.enableModelPooling) {
+        // 将模型添加到模型池
+        this.modelPool.set(modelName, model);
+      } else {
+        // 直接卸载模型
+        await this.unloadModel(modelName);
+      }
+    }
+  }
+  
+  /**
+   * 重置模型空闲计时器
+   */
+  resetIdleTimer(modelName) {
+    // 清除现有计时器
+    if (this.idleTimers.has(modelName)) {
+      clearTimeout(this.idleTimers.get(modelName));
+      this.idleTimers.delete(modelName);
+    }
+    
+    // 设置新的空闲计时器
+    const timer = setTimeout(async () => {
+      if (this.models.has(modelName)) {
+        const model = this.models.get(modelName);
+        if (Date.now() - model.lastAccessed > this.config.modelIdleTimeout) {
+          if (this.config.enableModelPooling) {
+            // 将模型添加到模型池
+            this.modelPool.set(modelName, model);
+            this.models.delete(modelName);
+          } else {
+            // 直接卸载模型
+            await this.unloadModel(modelName);
+          }
+        }
+      }
+    }, this.config.modelIdleTimeout);
+    
+    this.idleTimers.set(modelName, timer);
   }
 
   async performModelLoad(modelName) {
@@ -285,29 +409,52 @@ export class AIModelManager extends EventEmitter {
       endpoint: config.endpoint,
       model: config.name,
       generate: async (prompt, options = {}) => {
-        const response = await fetch(config.endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: config.name,
-            prompt: prompt,
-            stream: options.stream || config.parameters.stream,
-            options: {
-              temperature: options.temperature || config.parameters.temperature,
-              top_p: options.top_p || config.parameters.top_p,
-              num_predict: options.max_tokens || config.parameters.max_tokens
-            }
-          })
-        });
-
-        if (!response.ok) {
-          throw new Error(`Ollama API错误: ${response.status}`);
+        // 准备请求数据
+        const requestData = {
+          model: config.name,
+          prompt: prompt,
+          stream: options.stream || config.parameters.stream,
+          options: {
+            temperature: options.temperature || config.parameters.temperature,
+            top_p: options.top_p || config.parameters.top_p,
+            num_predict: options.max_tokens || config.parameters.max_tokens
+          }
+        };
+        
+        // 记录请求日志
+        if (typeof window !== 'undefined' && window.logAIDebug) {
+          window.logAIDebug('request', requestData, config.endpoint, 'POST');
         }
+        
+        try {
+          const response = await fetch(config.endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(requestData)
+          });
+          
+          // 解析响应数据
+          const responseData = await response.json();
+          
+          // 记录响应日志
+          if (typeof window !== 'undefined' && window.logAIDebug) {
+            window.logAIDebug('response', responseData, config.endpoint, 'POST', response.status);
+          }
 
-        const data = await response.json();
-        return data.response;
+          if (!response.ok) {
+            throw new Error(`Ollama API错误: ${response.status}`);
+          }
+
+          return responseData.response;
+        } catch (error) {
+          // 记录错误日志
+          if (typeof window !== 'undefined' && window.logAIDebug) {
+            window.logAIDebug('error', { error: error.message }, config.endpoint, 'POST');
+          }
+          throw error;
+        }
       },
       chat: async (messages, options = {}) => {
         // 将消息转换为Ollama格式
@@ -322,59 +469,172 @@ export class AIModelManager extends EventEmitter {
       throw new Error('OpenAI API密钥未配置');
     }
 
+    // 设置超时时间为30秒
+    const timeout = 30000;
+    // 完整的聊天完成端点
+    const chatEndpoint = `${config.endpoint}/chat/completions`;
+
     return {
       type: 'openai',
       endpoint: config.endpoint,
       apiKey: config.apiKey,
       generate: async (prompt, options = {}) => {
-        const response = await fetch(config.endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${config.apiKey}`
-          },
-          body: JSON.stringify({
-            model: config.name,
-            messages: [{ role: 'user', content: prompt }],
-            temperature: options.temperature || config.parameters.temperature,
-            top_p: options.top_p || config.parameters.top_p,
-            max_tokens: options.max_tokens || config.parameters.max_tokens,
-            presence_penalty: options.presence_penalty || config.parameters.presence_penalty,
-            frequency_penalty: options.frequency_penalty || config.parameters.frequency_penalty
-          })
-        });
-
-        if (!response.ok) {
-          throw new Error(`OpenAI API错误: ${response.status}`);
+        const startTime = Date.now();
+        this.log(`开始调用AI生成，模型: ${config.name}`);
+        
+        // 准备请求数据
+        const requestData = {
+          model: config.name,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: options.temperature || config.parameters.temperature,
+          top_p: options.top_p || config.parameters.top_p,
+          max_tokens: options.max_tokens || config.parameters.max_tokens,
+          presence_penalty: options.presence_penalty || config.parameters.presence_penalty,
+          frequency_penalty: options.frequency_penalty || config.parameters.frequency_penalty
+        };
+        
+        // 记录请求日志
+        if (typeof window !== 'undefined' && window.logAIDebug) {
+          window.logAIDebug('request', requestData, chatEndpoint, 'POST');
         }
+        
+        try {
+          // 暂时移除超时控制，以解决请求被中止的问题
+          // const controller = new AbortController();
+          // const timeoutId = setTimeout(() => controller.abort(), timeout);
+          
+          const response = await fetch(chatEndpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${config.apiKey}`
+            },
+            body: JSON.stringify(requestData)
+            // 暂时移除超时信号
+            // signal: controller.signal
+          });
+          
+          // 清除超时定时器
+          // clearTimeout(timeoutId);
 
-        const data = await response.json();
-        return data.choices[0].message.content;
+          const fetchTime = Date.now() - startTime;
+          this.log(`AI API请求耗时: ${fetchTime}ms，状态码: ${response.status}`);
+          
+          // 解析响应数据
+          const responseData = await response.json();
+          
+          // 记录响应日志
+          if (typeof window !== 'undefined' && window.logAIDebug) {
+            window.logAIDebug('response', responseData, chatEndpoint, 'POST', response.status);
+          }
+
+          if (!response.ok) {
+            throw new Error(`OpenAI API错误: ${response.status} - ${responseData.error?.message || '未知错误'}`);
+          }
+
+          const totalTime = Date.now() - startTime;
+          this.log(`AI生成完成，总耗时: ${totalTime}ms`);
+          
+          return responseData.choices[0].message.content;
+        } catch (error) {
+          const totalTime = Date.now() - startTime;
+          
+          // 记录错误日志
+          if (typeof window !== 'undefined' && window.logAIDebug) {
+            window.logAIDebug('error', { 
+              error: error.message, 
+              stack: error.stack, 
+              name: error.name 
+            }, chatEndpoint, 'POST');
+          }
+          
+          if (error.name === 'AbortError') {
+            this.log(`AI调用超时，总耗时: ${totalTime}ms`);
+            throw new Error(`AI调用超时 (${timeout}ms)`);
+          } else {
+            this.log(`AI调用失败，总耗时: ${totalTime}ms，错误: ${error.message}`);
+            throw error;
+          }
+        }
       },
       chat: async (messages, options = {}) => {
-        const response = await fetch(config.endpoint, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${config.apiKey}`
-          },
-          body: JSON.stringify({
-            model: config.name,
-            messages: messages,
-            temperature: options.temperature || config.parameters.temperature,
-            top_p: options.top_p || config.parameters.top_p,
-            max_tokens: options.max_tokens || config.parameters.max_tokens,
-            presence_penalty: options.presence_penalty || config.parameters.presence_penalty,
-            frequency_penalty: options.frequency_penalty || config.parameters.frequency_penalty
-          })
-        });
-
-        if (!response.ok) {
-          throw new Error(`OpenAI API错误: ${response.status}`);
+        const startTime = Date.now();
+        this.log(`开始AI聊天，模型: ${config.name}`);
+        
+        // 准备请求数据
+        const requestData = {
+          model: config.name,
+          messages: messages,
+          temperature: options.temperature || config.parameters.temperature,
+          top_p: options.top_p || config.parameters.top_p,
+          max_tokens: options.max_tokens || config.parameters.max_tokens,
+          presence_penalty: options.presence_penalty || config.parameters.presence_penalty,
+          frequency_penalty: options.frequency_penalty || config.parameters.frequency_penalty
+        };
+        
+        // 记录请求日志
+        if (typeof window !== 'undefined' && window.logAIDebug) {
+          window.logAIDebug('request', requestData, chatEndpoint, 'POST');
         }
+        
+        try {
+          // 暂时移除超时控制，以解决请求被中止的问题
+          // const controller = new AbortController();
+          // const timeoutId = setTimeout(() => controller.abort(), timeout);
+          
+          const response = await fetch(chatEndpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${config.apiKey}`
+            },
+            body: JSON.stringify(requestData)
+            // 暂时移除超时信号
+            // signal: controller.signal
+          });
+          
+          // 清除超时定时器
+          // clearTimeout(timeoutId);
 
-        const data = await response.json();
-        return data.choices[0].message.content;
+          const fetchTime = Date.now() - startTime;
+          this.log(`AI API请求耗时: ${fetchTime}ms，状态码: ${response.status}`);
+          
+          // 解析响应数据
+          const responseData = await response.json();
+          
+          // 记录响应日志
+          if (typeof window !== 'undefined' && window.logAIDebug) {
+            window.logAIDebug('response', responseData, chatEndpoint, 'POST', response.status);
+          }
+
+          if (!response.ok) {
+            throw new Error(`OpenAI API错误: ${response.status} - ${responseData.error?.message || '未知错误'}`);
+          }
+
+          const totalTime = Date.now() - startTime;
+          this.log(`AI聊天完成，总耗时: ${totalTime}ms`);
+          
+          return responseData.choices[0].message.content;
+        } catch (error) {
+          const totalTime = Date.now() - startTime;
+          
+          // 记录错误日志
+          if (typeof window !== 'undefined' && window.logAIDebug) {
+            window.logAIDebug('error', { 
+              error: error.message, 
+              stack: error.stack, 
+              name: error.name 
+            }, chatEndpoint, 'POST');
+          }
+          
+          if (error.name === 'AbortError') {
+            this.log(`AI聊天超时，总耗时: ${totalTime}ms`);
+            throw new Error(`AI聊天超时 (${timeout}ms)`);
+          } else {
+            this.log(`AI聊天失败，总耗时: ${totalTime}ms，错误: ${error.message}`);
+            throw error;
+          }
+        }
       }
     };
   }
@@ -387,6 +647,10 @@ export class AIModelManager extends EventEmitter {
     const startTime = Date.now();
     
     try {
+      // 验证和处理输入参数
+      const validatedOptions = this.validateGenerateOptions(options);
+      const validatedPrompt = this.validatePrompt(prompt);
+      
       // 确保模型已加载
       let model = this.models.get(modelName);
       if (!model || model.status !== 'loaded') {
@@ -395,7 +659,7 @@ export class AIModelManager extends EventEmitter {
       }
 
       // 检查缓存
-      const cacheKey = this.generateCacheKey(modelName, prompt, options);
+      const cacheKey = this.generateCacheKey(modelName, validatedPrompt, validatedOptions);
       if (this.config.enableCaching && this.modelCache.has(cacheKey)) {
         const cached = this.modelCache.get(cacheKey);
         this.updatePerformanceMetrics('cache_hit');
@@ -404,7 +668,7 @@ export class AIModelManager extends EventEmitter {
 
       // 执行生成
       const response = await this.executeWithRetry(async () => {
-        return await model.client.generate(prompt, options);
+        return await model.client.generate(validatedPrompt, validatedOptions);
       }, this.config.retryAttempts);
 
       // 更新缓存
@@ -424,7 +688,7 @@ export class AIModelManager extends EventEmitter {
 
       this.emit('generationCompleted', { 
         modelName, 
-        prompt: prompt.substring(0, 100), 
+        prompt: validatedPrompt.substring(0, 100), 
         responseTime,
         responseLength: response.length 
       });
@@ -451,6 +715,19 @@ export class AIModelManager extends EventEmitter {
     }
   }
 
+  // 添加 generateResponse 方法，兼容 AIIntegrationManager 的调用
+  async generateResponse(prompt, options = {}) {
+    if (!this.initialized) {
+      await this.initialize();
+    }
+
+    // 默认使用配置的默认模型
+    const modelName = options.model || this.config.defaultModel;
+    
+    // 调用 generate 方法
+    return await this.generate(modelName, prompt, options);
+  }
+
   async chat(modelName, messages, options = {}) {
     if (!this.initialized) {
       throw new Error('AI模型管理器未初始化');
@@ -459,6 +736,10 @@ export class AIModelManager extends EventEmitter {
     const startTime = Date.now();
     
     try {
+      // 验证和处理输入参数
+      const validatedOptions = this.validateGenerateOptions(options);
+      const validatedMessages = this.validateChatMessages(messages);
+      
       // 确保模型已加载
       let model = this.models.get(modelName);
       if (!model || model.status !== 'loaded') {
@@ -467,7 +748,7 @@ export class AIModelManager extends EventEmitter {
       }
 
       // 检查缓存
-      const cacheKey = this.generateCacheKey(modelName, JSON.stringify(messages), options);
+      const cacheKey = this.generateCacheKey(modelName, JSON.stringify(validatedMessages), validatedOptions);
       if (this.config.enableCaching && this.modelCache.has(cacheKey)) {
         const cached = this.modelCache.get(cacheKey);
         this.updatePerformanceMetrics('cache_hit');
@@ -476,7 +757,7 @@ export class AIModelManager extends EventEmitter {
 
       // 执行聊天
       const response = await this.executeWithRetry(async () => {
-        return await model.client.chat(messages, options);
+        return await model.client.chat(validatedMessages, validatedOptions);
       }, this.config.retryAttempts);
 
       // 更新缓存
@@ -496,7 +777,7 @@ export class AIModelManager extends EventEmitter {
 
       this.emit('chatCompleted', { 
         modelName, 
-        messageCount: messages.length, 
+        messageCount: validatedMessages.length, 
         responseTime,
         responseLength: response.length 
       });
@@ -523,6 +804,106 @@ export class AIModelManager extends EventEmitter {
     }
   }
 
+  /**
+   * 验证生成选项
+   * @param options 生成选项
+   * @returns 验证和处理后的生成选项
+   */
+  validateGenerateOptions(options = {}) {
+    // 默认值
+    const defaultOptions = {
+      temperature: 0.7,
+      max_tokens: 2048,
+      top_p: 0.9,
+      stream: false
+    };
+    
+    // 合并选项
+    const mergedOptions = { ...defaultOptions, ...options };
+    
+    // 验证数值范围
+    mergedOptions.temperature = Math.max(0, Math.min(1, mergedOptions.temperature));
+    mergedOptions.top_p = Math.max(0, Math.min(1, mergedOptions.top_p));
+    mergedOptions.max_tokens = Math.max(1, Math.min(8192, mergedOptions.max_tokens));
+    
+    return mergedOptions;
+  }
+
+  /**
+   * 验证提示词
+   * @param prompt 提示词
+   * @returns 验证和处理后的提示词
+   */
+  validatePrompt(prompt) {
+    if (typeof prompt !== 'string') {
+      throw new Error('提示词必须是字符串');
+    }
+    
+    // 去除首尾空格
+    const trimmedPrompt = prompt.trim();
+    
+    if (trimmedPrompt.length === 0) {
+      throw new Error('提示词不能为空');
+    }
+    
+    // 限制提示词长度
+    if (trimmedPrompt.length > 10000) {
+      this.log('提示词过长，已截断至10000字符');
+      return trimmedPrompt.substring(0, 10000);
+    }
+    
+    return trimmedPrompt;
+  }
+
+  /**
+   * 验证聊天消息
+   * @param messages 聊天消息数组
+   * @returns 验证和处理后的聊天消息数组
+   */
+  validateChatMessages(messages) {
+    if (!Array.isArray(messages)) {
+      throw new Error('聊天消息必须是数组');
+    }
+    
+    if (messages.length === 0) {
+      throw new Error('聊天消息不能为空');
+    }
+    
+    // 验证每条消息
+    const validatedMessages = messages.map((message, index) => {
+      // 验证消息结构
+      if (typeof message !== 'object' || message === null) {
+        throw new Error(`第 ${index} 条消息必须是对象`);
+      }
+      
+      // 验证角色
+      if (!message.role) {
+        throw new Error(`第 ${index} 条消息缺少角色`);
+      }
+      
+      const validRoles = ['system', 'user', 'assistant'];
+      if (!validRoles.includes(message.role)) {
+        throw new Error(`第 ${index} 条消息的角色无效，必须是 ${validRoles.join(', ')} 之一`);
+      }
+      
+      // 验证内容
+      if (!message.content) {
+        throw new Error(`第 ${index} 条消息缺少内容`);
+      }
+      
+      if (typeof message.content !== 'string') {
+        throw new Error(`第 ${index} 条消息的内容必须是字符串`);
+      }
+      
+      return {
+        role: message.role,
+        content: message.content.trim()
+      };
+    });
+    
+    return validatedMessages;
+  }
+
   async executeWithRetry(fn, maxAttempts) {
     let lastError;
     
@@ -543,20 +924,86 @@ export class AIModelManager extends EventEmitter {
     throw lastError;
   }
 
+  /**
+   * 生成缓存键 - 优化版，支持更细粒度的缓存控制
+   */
   generateCacheKey(modelName, input, options) {
     const inputStr = typeof input === 'string' ? input : JSON.stringify(input);
     const optionsStr = JSON.stringify(options);
     return `${modelName}:${this.hash(inputStr)}:${this.hash(optionsStr)}`;
   }
 
+  /**
+   * 更新缓存 - 优化版，支持TTL和LRU策略
+   */
   updateCache(key, value) {
+    // 检查缓存大小
     if (this.modelCache.size >= this.config.maxCacheSize) {
-      // LRU缓存淘汰
-      const firstKey = this.modelCache.keys().next().value;
-      this.modelCache.delete(firstKey);
+      // 根据配置的缓存淘汰策略执行缓存清理
+      this.evictCache();
     }
     
+    // 存储缓存值和元数据
     this.modelCache.set(key, value);
+    this.cacheMetadata.set(key, {
+      createdAt: Date.now(),
+      accessedAt: Date.now(),
+      ttl: this.config.cacheTTL
+    });
+    
+    // 更新缓存大小指标
+    this.performanceMetrics.cacheSize = this.modelCache.size;
+  }
+
+  /**
+   * 缓存淘汰 - 支持多种淘汰策略
+   */
+  evictCache() {
+    if (this.config.cacheEvictionPolicy === 'LRU') {
+      // 最近最少使用策略
+      let oldestKey = null;
+      let oldestTime = Infinity;
+      
+      for (const [key, metadata] of this.cacheMetadata.entries()) {
+        if (metadata.accessedAt < oldestTime) {
+          oldestTime = metadata.accessedAt;
+          oldestKey = key;
+        }
+      }
+      
+      if (oldestKey) {
+        this.modelCache.delete(oldestKey);
+        this.cacheMetadata.delete(oldestKey);
+      }
+    } else if (this.config.cacheEvictionPolicy === 'FIFO') {
+      // 先进先出策略
+      const firstKey = this.modelCache.keys().next().value;
+      this.modelCache.delete(firstKey);
+      this.cacheMetadata.delete(firstKey);
+    } else if (this.config.cacheEvictionPolicy === 'LFU') {
+      // 最少使用次数策略 - 简化实现
+      // 这里可以扩展为更复杂的LFU实现
+      const firstKey = this.modelCache.keys().next().value;
+      this.modelCache.delete(firstKey);
+      this.cacheMetadata.delete(firstKey);
+    }
+  }
+
+  /**
+   * 清理过期缓存
+   */
+  cleanupExpiredCaches() {
+    const now = Date.now();
+    
+    for (const [key, metadata] of this.cacheMetadata.entries()) {
+      if (now - metadata.createdAt > metadata.ttl) {
+        this.modelCache.delete(key);
+        this.cacheMetadata.delete(key);
+      }
+    }
+    
+    // 更新缓存大小指标
+    this.performanceMetrics.cacheSize = this.modelCache.size;
   }
 
   updateModelUsageStats(modelName, operation, responseTime) {

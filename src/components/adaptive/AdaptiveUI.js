@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { getData, saveData, removeData, getLocalStorageItem, setLocalStorageItem, removeLocalStorageItem } from '../../services/storageService';
 import { Settings, Zap, TrendingUp, AlertCircle } from 'lucide-react';
 
 // 自适应布局引擎
@@ -30,10 +31,10 @@ class AdaptiveLayoutEngine {
   }
   
   loadUserPreferences() {
-    const saved = localStorage.getItem('adaptiveLayoutPreferences');
+    const saved = getLocalStorageItem('adaptiveLayoutPreferences', null);
     if (saved) {
       try {
-        const prefs = JSON.parse(saved);
+        const prefs = typeof saved === 'string' ? JSON.parse(saved) : saved;
         for (const [key, value] of Object.entries(prefs)) {
           this.userPreferences.set(key, value);
         }
@@ -45,7 +46,7 @@ class AdaptiveLayoutEngine {
   
   saveUserPreferences() {
     const prefs = Object.fromEntries(this.userPreferences);
-    localStorage.setItem('adaptiveLayoutPreferences', JSON.stringify(prefs));
+    setLocalStorageItem('adaptiveLayoutPreferences', prefs);
   }
   
   startOptimizationLoop() {
@@ -456,7 +457,7 @@ class AdaptiveLayoutEngine {
     this.userPreferences.clear();
     this.optimizationScores.clear();
     this.layoutHistory = [];
-    localStorage.removeItem('adaptiveLayoutPreferences');
+    removeLocalStorageItem('adaptiveLayoutPreferences');
   }
 }
 

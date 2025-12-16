@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
+import { getLocalStorageItem, setLocalStorageItem } from '../services/storageService';
 
 type Theme = 'light' | 'dark';
 
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>(() => {
-    const savedTheme = localStorage.getItem('theme') as Theme;
+    const savedTheme = getLocalStorageItem('theme', null);
     if (savedTheme) {
-      return savedTheme;
+      return savedTheme as Theme;
     }
     return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
@@ -14,7 +15,7 @@ export function useTheme() {
   useEffect(() => {
     document.documentElement.classList.remove('light', 'dark');
     document.documentElement.classList.add(theme);
-    localStorage.setItem('theme', theme);
+    setLocalStorageItem('theme', theme);
   }, [theme]);
 
   const toggleTheme = () => {

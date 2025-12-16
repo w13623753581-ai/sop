@@ -1,24 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Play, Pause, RotateCcw, Settings, Target, Clock, Coffee, Brain, Zap, Volume2, VolumeX, Bell, BellOff, X, BarChart3, TrendingUp, Calendar, Sun, Moon, Thermometer, Cloud, Activity } from 'lucide-react';
+import { Play, Pause, RotateCcw, SettingsIcon, Target, Clock, Coffee, Brain, Zap, Volume2, VolumeX, Bell, BellOff, X, BarChart3, TrendingUp, Calendar, Sun, Moon, Thermometer, Cloud, Activity } from 'lucide-react';
 import { usePomodoroContext } from '../core/tasks/PomodoroContext';
 import './PomodoroTimerUI.css';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
   BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area, RadarChart, Radar, ComposedChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis
 } from 'recharts';
-
-interface Task {
-  id: string;
-  title: string;
-  completed: boolean;
-  pomodoros: number;
-  createdAt: string;
-}
+import { Task } from '../core/unified/UnifiedDataModel';
+import { getLocalStorageItem, setLocalStorageItem, removeLocalStorageItem } from '../services/storageService';
 
 interface PomodoroSession {
   id: string;
-  startTime: string;
-  endTime?: string;
+  startTime: number;
+  endTime?: number;
   duration: number;
   completed: boolean;
   taskId?: string;
@@ -33,6 +27,19 @@ interface PomodoroSession {
   mode: 'work' | 'shortBreak' | 'longBreak';
   timePerSlot: number; // 每个番茄钟的设定时间
   dateKey: string; // 用于统计的日期键
+}
+
+interface Settings {
+  workDuration: number;
+  shortBreakDuration: number;
+  longBreakDuration: number;
+  sessionsBeforeLongBreak: number;
+  autoStartBreaks: boolean;
+  autoStartSessions: boolean;
+  soundEnabled: boolean;
+  volume: number;
+  notificationsEnabled: boolean;
+  theme: 'light' | 'dark';
 }
 
 interface DailyStats {
@@ -68,17 +75,7 @@ interface DetailedAnalytics {
   };
 }
 
-interface Settings {
-  workDuration: number;
-  shortBreak: number;
-  longBreak: number;
-  longBreakInterval: number;
-  autoStartBreaks: boolean;
-  autoStartPomodoros: boolean;
-  soundEnabled: boolean;
-  notificationsEnabled: boolean;
-  soundVolume: number;
-}
+
 
 export const PomodoroTimerUI: React.FC = () => {
   const { state, startTimer, pauseTimer, resetTimer, switchMode, completePomodoro, 
@@ -101,7 +98,18 @@ export const PomodoroTimerUI: React.FC = () => {
     dailyStats: {},
     allSessions: [],
     allTasks: [],
-    settings: state.settings,
+    settings: {
+      workDuration: state.settings.workDuration,
+      shortBreakDuration: state.settings.shortBreak || 5,
+      longBreakDuration: state.settings.longBreak || 15,
+      sessionsBeforeLongBreak: state.settings.longBreakInterval || 4,
+      autoStartBreaks: state.settings.autoStartBreaks || false,
+      autoStartSessions: false,
+      soundEnabled: state.settings.soundEnabled || false,
+      volume: state.settings.soundVolume || 50,
+      notificationsEnabled: true,
+      theme: 'light'
+    },
     globalStats: {
       totalSessionsEver: 0,
       totalWorkTimeEver: 0,
@@ -127,10 +135,9 @@ export const PomodoroTimerUI: React.FC = () => {
     const loadFromLocalStorage = () => {
       try {
         // 加载统计数据
-        const savedAnalytics = localStorage.getItem(STORAGE_KEYS.ANALYTICS);
+        const savedAnalytics = getLocalStorageItem<DetailedAnalytics>(STORAGE_KEYS.ANALYTICS, detailedAnalytics);
         if (savedAnalytics) {
-          const parsedAnalytics = JSON.parse(savedAnalytics);
-          setDetailedAnalytics(parsedAnalytics);
+          setDetailedAnalytics(savedAnalytics);
         }
         
         // 注意：设置、任务和会话的加载由PomodoroContext处理，这里不需要重复加载
@@ -148,7 +155,7 @@ export const PomodoroTimerUI: React.FC = () => {
   // 保存数据到localStorage
   const saveToLocalStorage = (data: any, key: string) => {
     try {
-      localStorage.setItem(key, JSON.stringify(data));
+      setLocalStorageItem(key, data);
     } catch (error) {
       console.warn('无法保存数据到本地:', error);
     }
@@ -244,6 +251,9 @@ export const PomodoroTimerUI: React.FC = () => {
 
   // 实时更新计时器（使用基于时间戳的方法确保后台运行）
   useEffect(() => {
+    // 重置计时器完成标志
+    timerCompleteRef.current = false;
+    
     const updateTimer = () => {
       if (state.isRunning && !state.isPaused && state.timerEndTime) {
         const now = Date.now();
@@ -271,7 +281,7 @@ export const PomodoroTimerUI: React.FC = () => {
         clearInterval(intervalRef.current);
       }
     };
-  }, [state.isRunning, state.isPaused, state.timerEndTime, state.timeLeft]);
+  }, [state.isRunning, state.isPaused, state.timerEndTime, state.timeLeft, state.mode]);
 
   // 页面可见性变化时立即更新时间
   useEffect(() => {
@@ -346,46 +356,31 @@ export const PomodoroTimerUI: React.FC = () => {
     }
     timerCompleteRef.current = true;
     
-    const now = Date.now();
-    const actualWorkTime = Math.floor((now - currentSessionStats.sessionStartTime) / 1000) - currentSessionStats.totalPauseTime;
+    // 播放通知声音
+    if (state.settings.soundEnabled) {
+      playNotificationSound();
+    }
     
-    playNotificationSound();
+    // 显示通知
+    if (state.settings.notificationsEnabled) {
+      if (state.mode === 'work') {
+        showNotification('番茄钟完成！', '工作时间结束，该休息一下了');
+      } else {
+        showNotification('休息结束！', '休息时间结束，准备开始工作');
+      }
+    }
     
-    // 记录完成的会话
-    const dateKey = new Date().toISOString().split('T')[0];
-    const completedSession: PomodoroSession = {
-      id: Date.now().toString(),
-      startTime: new Date(currentSessionStats.sessionStartTime).toISOString(),
-      endTime: new Date(now).toISOString(),
-      duration: state.mode === 'work' ? state.settings.workDuration * 60 : 
-                state.mode === 'shortBreak' ? state.settings.shortBreak * 60 : 
-                state.settings.longBreak * 60,
-      completed: true,
-      taskId: state.currentTask?.id,
-      notes: state.sessionNotes,
-      date: dateKey,
-      wasCompleted: true,
-      wasInterrupted: false,
-      pauseCount: currentSessionStats.pauseCount,
-      totalPauseTime: currentSessionStats.totalPauseTime,
-      actualWorkTime: Math.max(0, actualWorkTime),
-      mode: state.mode,
-      timePerSlot: state.mode === 'work' ? state.settings.workDuration * 60 : 
-                   state.mode === 'shortBreak' ? state.settings.shortBreak * 60 : 
-                   state.settings.longBreak * 60,
-      dateKey: dateKey
-    };
+    // 调用Context中的completePomodoro方法来完成番茄钟
+    // 该方法会处理计数和会话记录
+    if (state.mode === 'work') {
+      completePomodoro();
+    }
     
-    // 使用PomodoroContext中的addSession方法
-    addSession(completedSession);
     setSessionNotes('');
     
+    // 决定下一个模式并切换
     if (state.mode === 'work') {
-      // 使用PomodoroContext中的completePomodoro方法
-      completePomodoro();
-      showNotification('番茄钟完成！', '工作时间结束，该休息一下了');
-      
-      // 决定下一个模式并切换
+      // 工作结束，切换到休息模式
       if ((state.completedPomodoros + 1) % state.settings.longBreakInterval === 0) {
         switchMode('longBreak');
       } else {
@@ -399,10 +394,10 @@ export const PomodoroTimerUI: React.FC = () => {
           timerCompleteRef.current = false; // 重置标志
         }, 1000);
       } else {
-        timerCompleteRef.current = false; // 如果不自动开始，立即重置标志
+        // 如果不自动开始，重置标志，允许用户手动开始
+        timerCompleteRef.current = false;
       }
     } else {
-      showNotification('休息结束！', '休息时间结束，准备开始工作');
       // 休息结束，切换到工作模式
       switchMode('work');
       
@@ -413,7 +408,8 @@ export const PomodoroTimerUI: React.FC = () => {
           timerCompleteRef.current = false; // 重置标志
         }, 1000);
       } else {
-        timerCompleteRef.current = false; // 如果不自动开始，立即重置标志
+        // 如果不自动开始，重置标志，允许用户手动开始
+        timerCompleteRef.current = false;
       }
     }
     
@@ -433,10 +429,9 @@ export const PomodoroTimerUI: React.FC = () => {
     
     // 记录中断的会话
     const dateKey = new Date().toISOString().split('T')[0];
-    const interruptedSession: PomodoroSession = {
-      id: Date.now().toString(),
-      startTime: new Date(currentSessionStats.sessionStartTime).toISOString(),
-      endTime: new Date(now).toISOString(),
+    const sessionData = {
+      startTime: currentSessionStats.sessionStartTime,
+      endTime: now,
       duration: state.mode === 'work' ? state.settings.workDuration * 60 : 
                 state.mode === 'shortBreak' ? state.settings.shortBreak * 60 : 
                 state.settings.longBreak * 60,
@@ -458,7 +453,7 @@ export const PomodoroTimerUI: React.FC = () => {
     };
     
     // 使用PomodoroContext中的addSession方法
-    addSession(interruptedSession);
+    addSession(sessionData);
     
     // 重置当前会话统计
     setCurrentSessionStats({
@@ -473,12 +468,25 @@ export const PomodoroTimerUI: React.FC = () => {
 
   // 更新会话笔记
   const handleUpdateSessionNotes = (notes: string) => {
-    updateSessionNotes(notes);
+    setSessionNotes(notes);
   };
 
   // 更新设置
   const handleUpdateSettings = (settings: Partial<Settings>) => {
-    updateSettings(settings);
+    // 转换为PomodoroContext期望的设置格式
+    const contextSettings: any = {};
+    if (settings.workDuration !== undefined) contextSettings.workDuration = settings.workDuration;
+    if (settings.shortBreakDuration !== undefined) contextSettings.shortBreak = settings.shortBreakDuration;
+    if (settings.longBreakDuration !== undefined) contextSettings.longBreak = settings.longBreakDuration;
+    if (settings.sessionsBeforeLongBreak !== undefined) contextSettings.longBreakInterval = settings.sessionsBeforeLongBreak;
+    if (settings.autoStartBreaks !== undefined) contextSettings.autoStartBreaks = settings.autoStartBreaks;
+    if (settings.autoStartSessions !== undefined) contextSettings.autoStartPomodoros = settings.autoStartSessions;
+    if (settings.soundEnabled !== undefined) contextSettings.soundEnabled = settings.soundEnabled;
+    if (settings.volume !== undefined) contextSettings.soundVolume = settings.volume;
+    if (settings.notificationsEnabled !== undefined) contextSettings.notificationsEnabled = settings.notificationsEnabled;
+    if (settings.theme !== undefined) contextSettings.theme = settings.theme;
+    
+    updateSettings(contextSettings);
     // 注意：时间更新逻辑现在在PomodoroContext的UPDATE_SETTINGS reducer中处理
   };
 
@@ -584,8 +592,36 @@ export const PomodoroTimerUI: React.FC = () => {
     
     addTask({
       title: state.newTaskTitle.trim(),
-      completed: false,
-      pomodoros: 0
+      description: '',
+      updatedAt: new Date().toISOString(),
+      category: '工作',
+      tags: [],
+      userId: 'user_123',
+      priority: 'medium' as const,
+      status: 'pending' as const,
+      dueDate: null,
+      estimatedTime: 0,
+      actualTime: 0,
+      completedAt: null,
+      parentId: null,
+      isExpanded: true,
+      level: 0,
+      progress: 0,
+      subtasks: [],
+      pomodoros: 0,
+      projectId: null,
+      reminders: [],
+      repeat: null,
+      isCalendarEvent: false,
+      startDate: undefined,
+      endDate: undefined,
+      allDay: false,
+      color: '#3B82F6',
+      location: '',
+      attendees: [],
+      reminderMinutes: 0,
+      recurrence: undefined,
+      isToday: false
     });
     
     setNewTaskTitle('');
@@ -600,7 +636,7 @@ export const PomodoroTimerUI: React.FC = () => {
   const handleToggleTaskComplete = (taskId: string) => {
     const task = state.tasks.find(t => t.id === taskId);
     if (task) {
-      updateTask(taskId, { completed: !task.completed });
+      updateTask(taskId, { completedAt: task.completedAt ? null : new Date().toISOString() });
     }
   };
 
@@ -882,7 +918,7 @@ export const PomodoroTimerUI: React.FC = () => {
       let totalSessions = 0;
       let completedSessions = 0;
       let totalWorkTime = 0;
-      let taskCount = 0;
+      const taskCount = 0;
       const taskTypes: { [key: string]: number } = {};
       
       // 统计该季度的数据
@@ -1136,7 +1172,18 @@ export const PomodoroTimerUI: React.FC = () => {
         dailyStats: {},
         allSessions: [],
         allTasks: [],
-        settings: state.settings,
+        settings: {
+          workDuration: state.settings.workDuration,
+          shortBreakDuration: state.settings.shortBreak || 5,
+          longBreakDuration: state.settings.longBreak || 15,
+          sessionsBeforeLongBreak: state.settings.longBreakInterval || 4,
+          autoStartBreaks: state.settings.autoStartBreaks || false,
+          autoStartSessions: false,
+          soundEnabled: state.settings.soundEnabled || false,
+          volume: state.settings.soundVolume || 50,
+          notificationsEnabled: true,
+          theme: 'light'
+        },
         globalStats: {
           totalSessionsEver: 0,
           totalWorkTimeEver: 0,
@@ -1149,10 +1196,10 @@ export const PomodoroTimerUI: React.FC = () => {
       });
       
       // 清除localStorage
-      localStorage.removeItem(STORAGE_KEYS.ANALYTICS);
-      localStorage.removeItem('pomodoro_tasks');
-      localStorage.removeItem('pomodoro_sessions');
-      localStorage.removeItem('pomodoro_current_task');
+      removeLocalStorageItem(STORAGE_KEYS.ANALYTICS);
+      removeLocalStorageItem('pomodoro_tasks');
+      removeLocalStorageItem('pomodoro_sessions');
+      removeLocalStorageItem('pomodoro_current_task');
       
       showNotification('数据已清除', '所有统计数据已成功清除');
     }
@@ -1185,7 +1232,7 @@ export const PomodoroTimerUI: React.FC = () => {
             onClick={() => setShowSettings(!showSettings)}
             className="flex items-center gap-2 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
           >
-            <Settings className="w-4 h-4" />
+            <SettingsIcon className="w-4 h-4" />
             设置
           </button>
           <button
@@ -1356,16 +1403,16 @@ export const PomodoroTimerUI: React.FC = () => {
                 <div key={task.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
                   <input
                     type="checkbox"
-                    checked={task.completed}
+                    checked={!!task.completedAt}
                     onChange={() => handleToggleTaskComplete(task.id)}
                     className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
                   />
                   <div className="flex-1">
-                    <div className={`font-medium ${task.completed ? 'line-through text-gray-500' : 'text-gray-900'}`}>
+                    <div className={`font-medium ${task.completedAt ? 'line-through text-gray-500' : 'text-gray-900'}`}>
                       {task.title}
                     </div>
                     <div className="text-sm text-gray-500">
-                      {task.pomodoros} 个番茄
+                      {task.pomodoros || 0} 个番茄
                     </div>
                   </div>
                   <div className="flex gap-2">
@@ -1431,7 +1478,7 @@ export const PomodoroTimerUI: React.FC = () => {
                   <input
                     type="number"
                     value={state.settings.shortBreak}
-                    onChange={(e) => handleUpdateSettings({ shortBreak: parseInt(e.target.value) || 5 })}
+                    onChange={(e) => handleUpdateSettings({ shortBreakDuration: parseInt(e.target.value) || 5 })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     min="1"
                     max="30"
@@ -1443,7 +1490,7 @@ export const PomodoroTimerUI: React.FC = () => {
                   <input
                     type="number"
                     value={state.settings.longBreak}
-                    onChange={(e) => handleUpdateSettings({ longBreak: parseInt(e.target.value) || 15 })}
+                    onChange={(e) => handleUpdateSettings({ longBreakDuration: parseInt(e.target.value) || 15 })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     min="1"
                     max="60"
@@ -1455,7 +1502,7 @@ export const PomodoroTimerUI: React.FC = () => {
                   <input
                     type="number"
                     value={state.settings.longBreakInterval}
-                    onChange={(e) => handleUpdateSettings({ longBreakInterval: parseInt(e.target.value) || 4 })}
+                    onChange={(e) => handleUpdateSettings({ sessionsBeforeLongBreak: parseInt(e.target.value) || 4 })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     min="2"
                     max="10"
@@ -1481,7 +1528,7 @@ export const PomodoroTimerUI: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <label className="text-sm font-medium text-gray-700">自动开始工作</label>
                   <button
-                    onClick={() => handleUpdateSettings({ autoStartPomodoros: !state.settings.autoStartPomodoros })}
+                    onClick={() => handleUpdateSettings({ autoStartSessions: !state.settings.autoStartPomodoros })}
                     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                       state.settings.autoStartPomodoros ? 'bg-blue-600' : 'bg-gray-200'
                     }`}
@@ -1532,7 +1579,7 @@ export const PomodoroTimerUI: React.FC = () => {
                     <input
                       type="range"
                       value={state.settings.soundVolume}
-                      onChange={(e) => handleUpdateSettings({ soundVolume: parseFloat(e.target.value) })}
+                      onChange={(e) => handleUpdateSettings({ volume: parseFloat(e.target.value) })}
                       className="w-full"
                       min="0"
                       max="1"
@@ -1549,14 +1596,14 @@ export const PomodoroTimerUI: React.FC = () => {
                 onClick={() => {
                   handleUpdateSettings({
                     workDuration: 25,
-                    shortBreak: 5,
-                    longBreak: 15,
-                    longBreakInterval: 4,
+                    shortBreakDuration: 5,
+                    longBreakDuration: 15,
+                    sessionsBeforeLongBreak: 4,
                     autoStartBreaks: true,
-                    autoStartPomodoros: false,
+                    autoStartSessions: false,
                     soundEnabled: true,
                     notificationsEnabled: true,
-                    soundVolume: 0.5
+                    volume: 0.5
                   });
                 }}
                 className="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors"
@@ -1615,7 +1662,7 @@ export const PomodoroTimerUI: React.FC = () => {
                       </div>
                       <div className="flex justify-between">
                         <span className="text-gray-600">暂停次数：</span>
-                        <span className="font-semibold text-yellow-600">{todayStats.totalPauses}次</span>
+                        <span className="font-semibold text-yellow-600">{todayStats.totalPauseCount}次</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-gray-600">总暂停时间：</span>
@@ -1677,7 +1724,7 @@ export const PomodoroTimerUI: React.FC = () => {
                       <div className="flex justify-between">
                         <span className="text-gray-600">最喜爱任务：</span>
                         <span className="font-semibold text-purple-600">
-                          {favoriteTask ? state.tasks.find(t => t.id === favoriteTask.taskId)?.name || '未知任务' : '暂无数据'}
+                          {favoriteTask ? state.tasks.find(t => t.id === favoriteTask.taskId)?.title || '未知任务' : '暂无数据'}
                         </span>
                       </div>
                       <div className="flex justify-between">
@@ -1693,7 +1740,7 @@ export const PomodoroTimerUI: React.FC = () => {
                               const task = state.tasks.find(t => t.id === taskId);
                               return (
                                 <div key={taskId} className="flex justify-between text-sm">
-                                  <span className="text-gray-600">{index + 1}. {task?.name || '未知任务'}</span>
+                                  <span className="text-gray-600">{index + 1}. {task?.title || '未知任务'}</span>
                                   <span className="font-medium">{count}次</span>
                                 </div>
                               );
@@ -1915,7 +1962,7 @@ export const PomodoroTimerUI: React.FC = () => {
                           cy="50%"
                           outerRadius={80}
                           fill="#3B82F6"
-                          label={({year, sessions}) => `${year}: ${sessions}次`}
+                          label={({name, value}) => `${name}: ${value}次`}
                         >
                           {getYearlyStats(3).map((entry, index) => (
                             <Cell key={`cell-${index}`} fill={['#3B82F6', '#10B981', '#F59E0B'][index % 3]} />

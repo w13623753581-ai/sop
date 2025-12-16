@@ -11,23 +11,57 @@ import { ServiceRegistry } from './core/ServiceRegistry';
 import { ModuleLifecycleManager } from './core/ModuleLifecycleManager';
 import { dataStoreCenter } from './features/social/utils/DataStoreCenter.js';
 import { getSOPIntelligenceSystem } from './core/SOPIntelligenceSystem';
+import { dataManager } from './core/data/DataManager';
+// Import sync services
+import { emotionToDiarySync } from './services/emotionToDiarySync';
+import { syncService } from './services/syncService';
 
 // Import context providers
 import { TaskProvider } from './core/tasks/TaskContext';
 import { PomodoroProvider } from './core/tasks/PomodoroContext';
 import { EmotionProvider } from './core/tasks/EmotionContext';
 
+// Import auth components
+import { AuthProvider } from './auth/AuthContext';
+import { AuthGuard } from './auth/AuthGuard';
+
 // Import page components
 import Home from './pages/Home';
-import DashboardPage from './pages/DashboardPage';
+
 import TasksPage from './pages/TasksPage';
 import EmotionsPage from './pages/EmotionsPage';
 import PomodoroPage from './pages/PomodoroPage';
 import AIAssistantPage from './pages/AIAssistantPage';
-import SystemDemoPage from './pages/SystemDemoPage';
 import FutureLetterPage from './pages/FutureLetterPage';
 import LifeMapPage from './pages/LifeMapPage';
 import SocialNetworkPage from './pages/SocialNetworkPage';
+import CreativeIdeaPage from './pages/CreativeIdeaPage';
+import HappyThingsPage from './pages/HappyThingsPage';
+import ReadingManagementPage from './pages/ReadingManagementPage';
+import MultiYearDiaryPage from './pages/MultiYearDiaryPage';
+import WorkersTaskListPage from './pages/WorkersTaskListPage';
+import AssetManagementPage from './pages/AssetManagementPage';
+import YORecipePage from './pages/YORecipePage';
+import LearningPartnerPage from './pages/LearningPartnerPage';
+import HistoricalArchivePage from './pages/HistoricalArchivePage';
+import RelationshipManagementPage from './pages/RelationshipManagementPage';
+import CourseManagementPage from './pages/CourseManagementPage';
+import HabitTrackingPage from './pages/HabitTrackingPage';
+import InBoxFreePage from './pages/InBoxFreePage';
+import SettingPlannerPage from './pages/SettingPlannerPage';
+
+import UnifiedCourseManagementPage from './pages/UnifiedCourseManagementPage';
+import TodayTaskPage from './pages/TodayTaskPage';
+import WishlistPage from './pages/WishlistPage';
+import CreativeProjectPage from './pages/CreativeProjectPage';
+import HabitGoalPage from './pages/HabitGoalPage';
+import FinancialManagementPage from './pages/FinancialManagementPage';
+import FinanceHubPage from './pages/FinanceHubPage';
+import FitnessCenterPage from './pages/FitnessCenterPage';
+import HabitManagementPage from './pages/HabitManagementPage';
+import IntegratedViewPage from './pages/IntegratedViewPage';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 
 // Import calendar components
 import { CalendarProvider } from './features/calendar/CalendarContext';
@@ -139,8 +173,40 @@ const AppContent: React.FC = () => {
         // 初始化热键服务
         hotkeyService.initialize();
         
+        // 初始化情绪到日记的同步服务
+        emotionToDiarySync.initialize();
+        
+        // 启动自动同步功能
+        syncService.startAutoSync(5 * 60 * 1000); // 5分钟自动同步一次
+        
+        // 立即执行一次同步
+        syncService.syncData();
+        
+        // 添加数据变更事件监听器，当数据发生变化时触发同步
+        dataManager.on('dataChanged', async (event) => {
+          console.log('📝 [数据变更] 检测到数据变更，触发同步:', event);
+          try {
+            // 如果启用了数据变更时同步，则执行同步
+            const syncConfig = syncService.getSyncConfig();
+            console.log('📝 [数据变更] 同步配置:', syncConfig);
+            if (syncConfig.syncOnDataChange) {
+              console.log('📝 [数据变更] 开始执行数据同步');
+              await syncService.syncData();
+              console.log('📝 [数据变更] 数据同步完成');
+            } else {
+              console.log('📝 [数据变更] 未启用数据变更同步，跳过同步');
+            }
+          } catch (error) {
+            console.error('❌ [数据变更] 数据变更同步失败:', error);
+          }
+        });
+        
         setIsInitialized(true);
         console.log('🎉 系统初始化完成: 欢迎使用 SOP 交互式界面 - 智能系统已激活');
+        console.log('🔄 云端数据同步功能已启动');
+        console.log('📡 数据变更监听已开启，自动同步数据变更');
+        console.log('📊 数据变更日志功能已启用，可跟踪所有数据操作');
+        console.log('🔍 冲突检测与解决机制已激活，确保数据一致性');
         
       } catch (error) {
         console.error('❌ 系统初始化失败:', error);
@@ -175,19 +241,51 @@ const AppContent: React.FC = () => {
           
           <div className="content-area">
             <Routes>
-              <Route path="/" element={<Navigate to="/home" replace />} />
-              <Route path="/home" element={<Home />} />
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route path="/calendar" element={<CalendarPage />} />
-              <Route path="/tasks" element={<TasksPage />} />
-              <Route path="/emotions" element={<EmotionsPage />} />
-              <Route path="/pomodoro" element={<PomodoroPage />} />
-              <Route path="/ai-assistant" element={<AIAssistantPage />} />
-              <Route path="/system-demo" element={<SystemDemoPage />} />
-              <Route path="/future-letter" element={<FutureLetterPage />} />
-              <Route path="/life-map" element={<LifeMapPage />} />
-              <Route path="/social" element={<SocialNetworkPage />} />
-            </Routes>
+                {/* 公开路由 */}
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                
+                {/* 受保护路由 */}
+                <Route element={<AuthGuard />}>
+                  <Route path="/" element={<Navigate to="/home" replace />} />
+                  <Route path="/home" element={<Home />} />
+
+                  <Route path="/calendar" element={<CalendarPage />} />
+                  <Route path="/tasks" element={<TasksPage />} />
+                  <Route path="/emotions" element={<EmotionsPage />} />
+                  <Route path="/pomodoro" element={<PomodoroPage />} />
+                  <Route path="/ai-assistant" element={<AIAssistantPage />} />
+                  <Route path="/future-letter" element={<FutureLetterPage />} />
+                  <Route path="/life-map" element={<LifeMapPage />} />
+                  <Route path="/social" element={<SocialNetworkPage />} />
+                  <Route path="/social-network" element={<SocialNetworkPage />} />
+                  <Route path="/creative-ideas" element={<CreativeIdeaPage />} />
+                  <Route path="/happy-things" element={<HappyThingsPage />} />
+                  <Route path="/reading" element={<ReadingManagementPage />} />
+                  <Route path="/diary" element={<MultiYearDiaryPage />} />
+                  <Route path="/workers-task-list" element={<WorkersTaskListPage />} />
+                  <Route path="/finance-hub" element={<FinanceHubPage />} />
+                  <Route path="/asset-management" element={<Navigate to="/finance-hub?tab=asset" replace />} />
+                  <Route path="/yo-recipe" element={<YORecipePage />} />
+                  <Route path="/learning-partner" element={<LearningPartnerPage />} />
+
+                  <Route path="/relationship-management" element={<RelationshipManagementPage />} />
+                  <Route path="/course-management" element={<CourseManagementPage />} />
+                  <Route path="/unified-course-management" element={<UnifiedCourseManagementPage />} />
+                  <Route path="/habit-tracking" element={<HabitTrackingPage />} />
+                  <Route path="/habit-management" element={<HabitManagementPage />} />
+                  <Route path="/inbox-free" element={<InBoxFreePage />} />
+                  <Route path="/setting-planner" element={<SettingPlannerPage />} />
+
+                  <Route path="/today-task" element={<TodayTaskPage />} />
+                  <Route path="/wishlist" element={<WishlistPage />} />
+                  <Route path="/creative-projects" element={<CreativeProjectPage />} />
+                  <Route path="/habit-goals" element={<HabitGoalPage />} />
+                  <Route path="/financial-management" element={<Navigate to="/finance-hub?tab=financial" replace />} />
+                  <Route path="/fitness-center" element={<FitnessCenterPage />} />
+                  <Route path="/integrated-view" element={<IntegratedViewPage />} />
+                </Route>
+              </Routes>
           </div>
         </div>
       </div>
@@ -201,17 +299,19 @@ const AppContent: React.FC = () => {
 // 包装应用组件，提供所有上下文
 const App: React.FC = () => {
   return (
-    <Router>
-      <TaskProvider>
-        <CalendarProvider>
-          <PomodoroProvider>
-            <EmotionProvider>
-              <AppContent />
-            </EmotionProvider>
-          </PomodoroProvider>
-        </CalendarProvider>
-      </TaskProvider>
-    </Router>
+    <AuthProvider>
+      <Router>
+        <TaskProvider>
+          <CalendarProvider>
+            <PomodoroProvider>
+              <EmotionProvider>
+                <AppContent />
+              </EmotionProvider>
+            </PomodoroProvider>
+          </CalendarProvider>
+        </TaskProvider>
+      </Router>
+    </AuthProvider>
   );
 };
 

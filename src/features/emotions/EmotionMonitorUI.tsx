@@ -51,6 +51,10 @@ export const EmotionMonitorUI: React.FC = () => {
   const [recommendations, setRecommendations] = useState<any[]>([]);
   const [editingEmotion, setEditingEmotion] = useState<Emotion | null>(null);
   
+  // 分页相关状态
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+  
   const [formData, setFormData] = useState<EmotionFormData>({
     emotion: 'happy',
     intensity: 5,
@@ -113,6 +117,20 @@ export const EmotionMonitorUI: React.FC = () => {
     filtered = filtered.filter(e => new Date(e.timestamp) >= daysAgo);
 
     setFilteredEmotions(filtered);
+    // 重置到第一页
+    setCurrentPage(1);
+  };
+
+  // 计算当前页的情绪记录
+  const getCurrentPageEmotions = () => {
+    const startIndex = (currentPage - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    return filteredEmotions.slice(startIndex, endIndex);
+  };
+
+  // 计算总页数
+  const getTotalPages = () => {
+    return Math.ceil(filteredEmotions.length / pageSize);
   };
 
   const handleEmotionRecorded = (emotion: Emotion) => {
@@ -1209,37 +1227,76 @@ export const EmotionMonitorUI: React.FC = () => {
             </button>
           </div>
         ) : (
-          <div style={{ display: 'grid', gap: '1rem' }}>
-            {filteredEmotions.map((emotion) => (
-              <div key={emotion.id} style={{ background: 'linear-gradient(135deg, #F9FAFB, #F3F4F6)', border: '1px solid #E5E7EB', borderRadius: '0.75rem', padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <div style={{ width: '3rem', height: '3rem', borderRadius: '50%', backgroundColor: getEmotionColor(emotion.emotion), display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: '600', fontSize: '1.25rem' }}>
-                    {emotion.emotion.charAt(0).toUpperCase()}
-                  </div>
-                  <div>
-                    <h4 style={{ fontSize: '1rem', fontWeight: '600', color: '#1F2937', marginBottom: '0.25rem' }}>{emotion.emotion}</h4>
-                    <p style={{ fontSize: '0.875rem', color: '#6B7280', marginBottom: '0.25rem' }}>{emotion.description}</p>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', color: '#9CA3AF' }}>
-                      <Clock size={12} />
-                      {new Date(emotion.timestamp).toLocaleString()}
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                        <TrendingUp size={12} />
-                        强度: {emotion.intensity}/10
-                      </span>
+          <>
+            <div style={{ display: 'grid', gap: '1rem', marginBottom: '1.5rem' }}>
+              {getCurrentPageEmotions().map((emotion) => (
+                <div key={emotion.id} style={{ background: 'linear-gradient(135deg, #F9FAFB, #F3F4F6)', border: '1px solid #E5E7EB', borderRadius: '0.75rem', padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                    <div style={{ width: '3rem', height: '3rem', borderRadius: '50%', backgroundColor: getEmotionColor(emotion.emotion), display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: '600', fontSize: '1.25rem' }}>
+                      {emotion.emotion.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <h4 style={{ fontSize: '1rem', fontWeight: '600', color: '#1F2937', marginBottom: '0.25rem' }}>{emotion.emotion}</h4>
+                      <p style={{ fontSize: '0.875rem', color: '#6B7280', marginBottom: '0.25rem' }}>{emotion.description}</p>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', color: '#9CA3AF' }}>
+                        <Clock size={12} />
+                        {new Date(emotion.timestamp).toLocaleString()}
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <TrendingUp size={12} />
+                          强度: {emotion.intensity}/10
+                        </span>
+                      </div>
                     </div>
                   </div>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <button className="btn btn-sm btn-outline" onClick={() => handleEdit(emotion)}>
+                      <Edit3 size={14} />
+                    </button>
+                    <button className="btn btn-sm btn-outline" onClick={() => handleDelete(emotion.id)}>
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button className="btn btn-sm btn-outline" onClick={() => handleEdit(emotion)}>
-                    <Edit3 size={14} />
-                  </button>
-                  <button className="btn btn-sm btn-outline" onClick={() => handleDelete(emotion.id)}>
-                    <Trash2 size={14} />
-                  </button>
-                </div>
+              ))}
+            </div>
+            
+            {/* 分页控制 */}
+            {getTotalPages() > 1 && (
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.5rem', marginTop: '1.5rem' }}>
+                <button 
+                  className="btn btn-sm btn-outline" 
+                  onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                  disabled={currentPage === 1}
+                >
+                  上一页
+                </button>
+                <span style={{ fontSize: '0.875rem', color: '#6B7280' }}>
+                  第 {currentPage} 页 / 共 {getTotalPages()} 页
+                </span>
+                <button 
+                  className="btn btn-sm btn-outline" 
+                  onClick={() => setCurrentPage(Math.min(getTotalPages(), currentPage + 1))}
+                  disabled={currentPage === getTotalPages()}
+                >
+                  下一页
+                </button>
+                <select 
+                  className="form-control" 
+                  style={{ padding: '0.5rem', fontSize: '0.875rem', width: '80px' }}
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(parseInt(e.target.value));
+                    setCurrentPage(1);
+                  }}
+                >
+                  <option value={10}>10条/页</option>
+                  <option value={20}>20条/页</option>
+                  <option value={50}>50条/页</option>
+                  <option value={100}>100条/页</option>
+                </select>
               </div>
-            ))}
-          </div>
+            )}
+          </>
         )}
       </div>
 
@@ -1354,14 +1411,6 @@ export const EmotionMonitorUI: React.FC = () => {
                       type="text"
                       className="tag-input-field"
                       value={formData.triggers.endsWith(',') ? '' : ''}
-                      onChange={(e) => {
-                        if (e.key === 'Enter' || e.key === ',') {
-                          e.preventDefault();
-                          const newTriggers = formData.triggers + (formData.triggers ? ', ' : '') + e.target.value.trim();
-                          setFormData({...formData, triggers: newTriggers});
-                          e.target.value = '';
-                        }
-                      }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ',') {
                           e.preventDefault();
@@ -1406,14 +1455,7 @@ export const EmotionMonitorUI: React.FC = () => {
                       type="text"
                       className="tag-input-field"
                       value={formData.tags.endsWith(',') ? '' : ''}
-                      onChange={(e) => {
-                        if (e.key === 'Enter' || e.key === ',') {
-                          e.preventDefault();
-                          const newTags = formData.tags + (formData.tags ? ', ' : '') + e.target.value.trim();
-                          setFormData({...formData, tags: newTags});
-                          e.target.value = '';
-                        }
-                      }}
+
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ',') {
                           e.preventDefault();

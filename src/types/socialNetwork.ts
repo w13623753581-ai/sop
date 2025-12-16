@@ -3,11 +3,17 @@ export interface Contact {
   name: string;
   avatar: string;
   relationship: string;
-  closeness: 1 | 2 | 3 | 4 | 5;
+  relationshipStatus: string;
+  relationshipType: string;
+  closeness: 1 | 2 | 3 | 4 | 5 | number;
   lastContact: number;
   contactFrequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
   notes: string;
   tags: string[];
+  profile: string;
+  company: string;
+  position: string;
+  location: string;
   socialMedia: {
     wechat?: string;
     qq?: string;
@@ -20,6 +26,8 @@ export interface Contact {
     other?: { name: string; date: number }[];
   };
   interactions: Interaction[];
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface SocialGroup {
@@ -32,10 +40,16 @@ export interface SocialGroup {
 
 export interface Interaction {
   id: string;
-  type: 'message' | 'call' | 'meeting' | 'gift' | 'help';
+  type: 'message' | 'call' | 'meeting' | 'gift' | 'help' | string;
   date: number;
   note: string;
+  details: string;
+  contact: string;
+  occasion: string;
+  tags: string[];
   sentiment: 'positive' | 'neutral' | 'negative';
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface Message {
@@ -45,4 +59,18 @@ export interface Message {
   timestamp: number;
   read: boolean;
   type: 'sent' | 'received';
+}
+
+export interface Gift {
+  id: string;
+  name: string;
+  amount: number;
+  date: number;
+  type: string;
+  contact: string;
+  occasion: string;
+  tags: string[];
+  notes: string;
+  createdAt: number;
+  updatedAt: number;
 }

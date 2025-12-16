@@ -3,6 +3,8 @@
  * 分析用户当前上下文，为智能提醒提供决策支持
  */
 
+import errorHandler from '../core/ErrorHandler';
+
 export class ContextAnalyzer {
   constructor() {
     this.contextData = {
@@ -13,7 +15,8 @@ export class ContextAnalyzer {
       emotionalState: null,
       recentInteractions: [],
       userPreferences: {},
-      deviceStatus: {}
+      deviceStatus: {},
+      currentScreen: null
     };
     
     this.contextHistory = [];
@@ -22,7 +25,7 @@ export class ContextAnalyzer {
 
   async initialize() {
     // 初始化上下文分析器
-    console.log('[ContextAnalyzer] 初始化完成');
+    errorHandler.info('上下文分析器初始化完成', {}, 'context_analyzer');
     await this.loadUserPreferences();
     await this.updateCurrentContext();
   }
@@ -48,7 +51,7 @@ export class ContextAnalyzer {
         weekend: [0, 6] // 周末 (0=周日, 6=周六)
       };
     } catch (error) {
-      console.error('[ContextAnalyzer] 加载用户偏好失败:', error);
+      errorHandler.handle(error, { component: 'ContextAnalyzer', method: 'loadUserPreferences' });
     }
   }
 
@@ -84,6 +87,19 @@ export class ContextAnalyzer {
     
     // 更新设备状态
     await this.updateDeviceStatus();
+  }
+
+  /**
+   * 更新界面上下文
+   * @param {string} screenId - 界面ID
+   * @param {Object} screenData - 界面相关数据
+   */
+  async updateScreenContext(screenId, screenData = {}) {
+    this.contextData.currentScreen = {
+      id: screenId,
+      data: screenData,
+      updatedAt: new Date()
+    };
   }
 
   /**
@@ -126,7 +142,7 @@ export class ContextAnalyzer {
         confidence: 0.8
       };
     } catch (error) {
-      console.error('[ContextAnalyzer] 更新位置上下文失败:', error);
+      errorHandler.handle(error, { component: 'ContextAnalyzer', method: 'updateLocationContext' });
       this.contextData.location = null;
     }
   }
@@ -183,7 +199,7 @@ export class ContextAnalyzer {
         duration: null
       };
     } catch (error) {
-      console.error('[ContextAnalyzer] 更新活动上下文失败:', error);
+      errorHandler.handle(error, { component: 'ContextAnalyzer', method: 'updateActivityContext' });
       this.contextData.activity = null;
     }
   }
@@ -205,7 +221,7 @@ export class ContextAnalyzer {
         location: this.contextData.location ? this.contextData.location.address : '未知'
       };
     } catch (error) {
-      console.error('[ContextAnalyzer] 更新天气上下文失败:', error);
+      errorHandler.handle(error, { component: 'ContextAnalyzer', method: 'updateWeatherContext' });
       this.contextData.weather = null;
     }
   }
@@ -217,7 +233,7 @@ export class ContextAnalyzer {
     try {
       // 这里应该从情绪监测服务获取当前情绪状态
       // 简化实现，使用模拟数据
-      this.contextData.emotionalState = {
+      const newEmotionalState = {
         primary: 'neutral',
         secondary: null,
         valence: 0.5, // -1 (负面) 到 1 (正面)
@@ -225,8 +241,18 @@ export class ContextAnalyzer {
         timestamp: new Date(),
         confidence: 0.6
       };
+      
+      // 只有当情绪状态真正变化时才更新并触发事件
+      const oldEmotionalState = this.contextData.emotionalState;
+      if (!oldEmotionalState || oldEmotionalState.primary !== newEmotionalState.primary || Math.abs(oldEmotionalState.valence - newEmotionalState.valence) > 0.3 || Math.abs(oldEmotionalState.arousal - newEmotionalState.arousal) > 0.3) {
+        this.contextData.emotionalState = newEmotionalState;
+        // 触发情绪变化事件
+        if (this.emit) {
+          this.emit('emotion:changed', newEmotionalState);
+        }
+      }
     } catch (error) {
-      console.error('[ContextAnalyzer] 更新情绪状态失败:', error);
+      errorHandler.handle(error, { component: 'ContextAnalyzer', method: 'updateEmotionalState' });
       this.contextData.emotionalState = null;
     }
   }
@@ -249,7 +275,7 @@ export class ContextAnalyzer {
         timestamp: new Date()
       };
     } catch (error) {
-      console.error('[ContextAnalyzer] 更新设备状态失败:', error);
+      errorHandler.handle(error, { component: 'ContextAnalyzer', method: 'updateDeviceStatus' });
       this.contextData.deviceStatus = {};
     }
   }
@@ -298,6 +324,13 @@ export class ContextAnalyzer {
     if (!emotionCheck.suitable) {
       result.suitable = false;
       result.reasons.push(...emotionCheck.reasons);
+    }
+    
+    // 检查界面是否合适
+    const screenCheck = this.checkScreenSuitability(reminder);
+    if (!screenCheck.suitable) {
+      result.suitable = false;
+      result.reasons.push(...screenCheck.reasons);
     }
     
     // 检查用户偏好
@@ -459,16 +492,50 @@ export class ContextAnalyzer {
   checkEmotionSuitability(reminder) {
     const result = { suitable: true, reasons: [] };
     
+    // 只有情绪相关的提醒（social_emotional类型）才需要检查情绪状态
+    if (reminder.type !== 'social_emotional') {
+      return result;
+    }
+    
     if (!this.contextData.emotionalState) {
       return result; // 无情绪状态信息，默认合适
     }
     
     const emotionalState = this.contextData.emotionalState;
     
-    // 如果用户情绪状态非常负面，避免非紧急提醒
+    // 如果用户情绪状态非常负面，避免非紧急的情绪相关提醒
     if (emotionalState.valence < -0.5 && reminder.priority !== 'urgent') {
       result.suitable = false;
-      result.reasons.push('用户情绪状态不佳，避免非紧急提醒');
+      result.reasons.push('用户情绪状态不佳，避免非紧急的情绪相关提醒');
+    }
+    
+    return result;
+  }
+
+  /**
+   * 检查界面是否合适
+   * @param {Object} reminder - 提醒对象
+   * @returns {Object} 检查结果
+   */
+  checkScreenSuitability(reminder) {
+    const result = { suitable: true, reasons: [] };
+    const currentScreen = this.contextData.currentScreen;
+    
+    if (!currentScreen) {
+      return result; // 无当前界面信息，默认合适
+    }
+    
+    const relevantScreens = reminder.relevantScreens || reminder.context?.relevantScreens;
+    
+    // 如果提醒没有指定相关界面，则默认在所有界面显示
+    if (!relevantScreens || relevantScreens.length === 0) {
+      return result;
+    }
+    
+    // 检查当前界面是否在提醒的相关界面列表中
+    if (!relevantScreens.includes(currentScreen.id) && !relevantScreens.includes('all')) {
+      result.suitable = false;
+      result.reasons.push(`当前界面(${currentScreen.id})不在提醒相关界面列表中`);
     }
     
     return result;
@@ -498,6 +565,90 @@ export class ContextAnalyzer {
    */
   getCurrentContext() {
     return { ...this.contextData };
+  }
+
+  /**
+   * 分析提醒上下文
+   * @param {Object} reminder - 提醒对象
+   * @returns {Object} 分析后的上下文信息
+   */
+  async analyze(reminder, context = {}) {
+    // 分析提醒与当前上下文的相关性
+    const suitability = await this.isSuitableForReminder(reminder);
+    
+    // 分析提醒的类型与当前上下文的匹配度
+    const typeMatch = this.analyzeTypeMatch(reminder);
+    
+    return {
+      suitability,
+      typeMatch,
+      currentContext: this.getCurrentContext(),
+      analyzedAt: Date.now()
+    };
+  }
+  
+  /**
+   * 分析提醒类型与当前上下文的匹配度
+   * @param {Object} reminder - 提醒对象
+   * @returns {number} 匹配度分数 (0-100)
+   */
+  analyzeTypeMatch(reminder) {
+    const currentContext = this.getCurrentContext();
+    const { currentScreen, timeOfDay, activity } = currentContext;
+    
+    let matchScore = 50; // 默认匹配度
+    
+    // 根据提醒类型和当前上下文调整匹配度
+    switch (reminder.type) {
+      case 'health_wellness':
+        // 健康提醒在健康页面或早晨/晚上更匹配
+        if (currentScreen?.id === 'health') {
+          matchScore += 30;
+        } else if (timeOfDay === 'morning' || timeOfDay === 'evening') {
+          matchScore += 20;
+        }
+        break;
+        
+      case 'time_management':
+        // 时间管理提醒在工作页面或工作时间更匹配
+        if (currentScreen?.id === 'work') {
+          matchScore += 30;
+        } else if (activity === 'working') {
+          matchScore += 25;
+        }
+        break;
+        
+      case 'social_emotional':
+        // 社交情感提醒在社交页面或休息时间更匹配
+        if (currentScreen?.id === 'social') {
+          matchScore += 30;
+        } else if (activity === 'relaxing') {
+          matchScore += 20;
+        }
+        break;
+        
+      case 'environmental':
+        // 环境提醒在天气页面或户外活动时更匹配
+        if (currentScreen?.id === 'weather') {
+          matchScore += 30;
+        }
+        break;
+        
+      case 'fortune_prediction':
+        // 运势预测提醒在运势页面更匹配
+        if (currentScreen?.id === 'fortune') {
+          matchScore += 30;
+        }
+        break;
+        
+      case 'intelligent':
+        // 智能提醒在所有页面都有一定匹配度
+        matchScore += 10;
+        break;
+    }
+    
+    // 确保匹配度在0-100范围内
+    return Math.max(0, Math.min(100, matchScore));
   }
 
   /**
@@ -536,7 +687,7 @@ export class ContextAnalyzer {
     };
     
     // 这里应该保存到数据存储中
-    console.log('[ContextAnalyzer] 用户偏好已更新');
+    errorHandler.debug('用户偏好已更新', {}, 'context_analyzer');
   }
 
   /**
@@ -548,6 +699,6 @@ export class ContextAnalyzer {
     this.contextHistory = [];
     this.maxHistorySize = 0;
     
-    console.log('[ContextAnalyzer] 上下文分析器已销毁');
+    errorHandler.info('上下文分析器已销毁', {}, 'context_analyzer');
   }
 }

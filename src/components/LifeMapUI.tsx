@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './LifeMapUI.css';
+import { getLocalStorageItem, setLocalStorageItem } from '../services/storageService';
 
 interface LifeEvent {
   id: string;
@@ -60,7 +61,7 @@ const LifeMapUI: React.FC = () => {
   // 提前定义saveEventsToStorage函数，避免在useEffect中引用未初始化的函数
   const saveEventsToStorage = (events: LifeEvent[]) => {
     try {
-      localStorage.setItem('lifeMapEvents', JSON.stringify(events));
+      setLocalStorageItem('lifeMapEvents', events);
     } catch (error) {
       console.error('Error saving events to localStorage:', error);
     }
@@ -135,101 +136,12 @@ const LifeMapUI: React.FC = () => {
 
   const loadLifeEvents = () => {
     // 尝试从localStorage加载事件数据
-    const storedEvents = localStorage.getItem('lifeMapEvents');
+    const storedEvents = getLocalStorageItem<LifeEvent[]>('lifeMapEvents', []);
     
-    if (storedEvents) {
-      try {
-        const parsedEvents = JSON.parse(storedEvents);
-        setLifeMap(prev => ({
-          ...prev,
-          events: parsedEvents
-        }));
-      } catch (error) {
-        console.error('Error parsing stored events:', error);
-        // 如果解析失败，使用默认的模拟数据
-        initializeDefaultEvents();
-      }
-    } else {
-      // 如果没有存储的数据，初始化默认数据
-      initializeDefaultEvents();
-    }
-  };
-
-  const initializeDefaultEvents = () => {
-    const defaultEvents: LifeEvent[] = [
-      {
-        id: '1',
-        title: '大学毕业',
-        description: '完成了四年的大学学习，获得了计算机科学学位',
-        date: new Date('2022-06-15').getTime(),
-        category: 'education',
-        importance: 5,
-        status: 'completed',
-        location: '北京',
-        people: ['同学', '老师', '家人'],
-        tags: ['重要', '里程碑'],
-        memories: ['毕业典礼', '和同学的合影', '校长的演讲'],
-        photos: [],
-        emotions: ['激动', '感慨', '期待'],
-        lessons: ['坚持的重要性', '团队合作的价值']
-      },
-      {
-        id: '2',
-        title: '第一份工作',
-        description: '加入了一家科技公司，开始了职业生涯',
-        date: new Date('2022-07-01').getTime(),
-        category: 'career',
-        importance: 4,
-        status: 'completed',
-        location: '上海',
-        people: ['同事', '导师'],
-        tags: ['职业', '新开始'],
-        memories: ['第一天上班', '第一次项目完成'],
-        photos: [],
-        emotions: ['兴奋', '紧张', '自豪'],
-        lessons: ['学习的重要性', '适应新环境']
-      },
-      {
-        id: '3',
-        title: '健身计划',
-        description: '开始定期健身，改善身体健康',
-        date: new Date('2023-01-01').getTime(),
-        category: 'health',
-        importance: 3,
-        status: 'in-progress',
-        location: '健身房',
-        people: ['健身教练'],
-        tags: ['健康', '习惯'],
-        memories: ['第一次跑步', '体重下降'],
-        photos: [],
-        emotions: ['满足', '疲惫', '坚持'],
-        lessons: ['自律的重要性', '循序渐进']
-      },
-      {
-        id: '4',
-        title: '欧洲旅行',
-        description: '计划中的欧洲多国旅行',
-        date: new Date('2024-06-01').getTime(),
-        category: 'travel',
-        importance: 4,
-        status: 'planned',
-        location: '欧洲',
-        people: ['朋友'],
-        tags: ['梦想', '探索'],
-        memories: [],
-        photos: [],
-        emotions: ['期待', '兴奋'],
-        lessons: []
-      }
-    ];
-
     setLifeMap(prev => ({
       ...prev,
-      events: defaultEvents
+      events: storedEvents
     }));
-    
-    // 保存默认数据到localStorage
-    saveEventsToStorage(defaultEvents);
   };
 
   const handleCreateEvent = (eventData: Omit<LifeEvent, 'id'>) => {

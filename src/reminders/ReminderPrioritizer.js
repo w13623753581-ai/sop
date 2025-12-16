@@ -3,43 +3,102 @@
  * 根据多种因素计算提醒的优先级
  */
 
+import errorHandler from '../core/ErrorHandler';
+
 export class ReminderPrioritizer {
   constructor() {
+    // 优先级权重配置 - 可通过外部配置调整
     this.priorityWeights = {
-      urgency: 0.3,        // 紧急程度
+      urgency: 0.25,        // 紧急程度
       importance: 0.25,    // 重要程度
-      userPreference: 0.2, // 用户偏好
+      userPreference: 0.15, // 用户偏好
       contextRelevance: 0.15, // 上下文相关性
-      timing: 0.1          // 时间适宜性
+      timing: 0.1,          // 时间适宜性
+      taskRelatedness: 0.1  // 任务相关性
     };
     
+    // 上下文因素权重
     this.contextFactors = {
-      location: 0.4,       // 位置相关性
-      activity: 0.3,       // 活动相关性
-      timeOfDay: 0.2,      // 时间相关性
-      weather: 0.1         // 天气相关性
+      location: 0.35,       // 位置相关性
+      activity: 0.25,       // 活动相关性
+      timeOfDay: 0.2,       // 时间相关性
+      screen: 0.2          // 界面相关性
     };
+    
+    // 规则引擎配置
+    this.ruleEngine = {
+      // 紧急程度规则
+      urgencyRules: [
+        { name: 'overdue', condition: (reminder) => this.isOverdue(reminder), score: 100 },
+        { name: 'very_urgent', condition: (reminder) => this.isVeryUrgent(reminder), score: 90 },
+        { name: 'urgent', condition: (reminder) => this.isUrgent(reminder), score: 80 },
+        { name: 'medium_urgent', condition: (reminder) => this.isMediumUrgent(reminder), score: 60 },
+        { name: 'low_urgent', condition: (reminder) => this.isLowUrgent(reminder), score: 40 }
+      ],
+      
+      // 重要程度规则
+      importanceRules: [
+        { name: 'critical', condition: (reminder) => this.isCritical(reminder), score: 100 },
+        { name: 'high_importance', condition: (reminder) => this.isHighImportance(reminder), score: 85 },
+        { name: 'medium_importance', condition: (reminder) => this.isMediumImportance(reminder), score: 65 },
+        { name: 'low_importance', condition: (reminder) => this.isLowImportance(reminder), score: 40 }
+      ]
+    };
+    
+    // 缓存计算结果，提高效率
+    this.cache = new Map();
+    this.cacheSize = 1000;
   }
 
   async initialize() {
     // 初始化优先级排序器
-    console.log('[ReminderPrioritizer] 初始化完成');
+    errorHandler.info('初始化完成', {}, 'priority_manager');
+  }
+  
+  /**
+   * 设置权重配置 - 支持外部配置调整
+   */
+  setPriorityWeights(weights) {
+    this.priorityWeights = { ...this.priorityWeights, ...weights };
+  }
+  
+  /**
+   * 设置上下文因素权重
+   */
+  setContextFactors(factors) {
+    this.contextFactors = { ...this.contextFactors, ...factors };
+  }
+  
+  /**
+   * 清除缓存
+   */
+  clearCache() {
+    this.cache.clear();
   }
 
   /**
-   * 计算提醒优先级
+   * 计算提醒优先级 - 使用规则引擎和缓存机制
    * @param {Object} reminder - 提醒对象
+   * @param {Object} context - 当前上下文信息
    * @returns {number} 优先级分数 (0-100)
    */
-  async calculatePriority(reminder) {
+  async calculatePriority(reminder, context = {}) {
+    // 生成缓存键，包含上下文信息以确保准确性
+    const cacheKey = `${this.generateCacheKey(reminder)}-${context.currentScreen?.id || 'unknown'}`;
+    
+    // 检查缓存
+    if (this.cache.has(cacheKey)) {
+      return this.cache.get(cacheKey);
+    }
+    
     let priority = 0;
     
-    // 计算紧急程度
-    const urgency = this.calculateUrgency(reminder);
+    // 计算紧急程度 - 使用规则引擎
+    const urgency = this.calculateUrgencyWithRules(reminder);
     priority += urgency * this.priorityWeights.urgency;
     
-    // 计算重要程度
-    const importance = this.calculateImportance(reminder);
+    // 计算重要程度 - 使用规则引擎
+    const importance = this.calculateImportanceWithRules(reminder);
     priority += importance * this.priorityWeights.importance;
     
     // 计算用户偏好
@@ -47,19 +106,94 @@ export class ReminderPrioritizer {
     priority += userPreference * this.priorityWeights.userPreference;
     
     // 计算上下文相关性
-    const contextRelevance = await this.calculateContextRelevance(reminder);
+    const contextRelevance = await this.calculateContextRelevance(reminder, context);
     priority += contextRelevance * this.priorityWeights.contextRelevance;
     
     // 计算时间适宜性
     const timing = this.calculateTiming(reminder);
     priority += timing * this.priorityWeights.timing;
     
+    // 计算任务相关性
+    const taskRelatedness = this.calculateTaskRelatedness(reminder);
+    priority += taskRelatedness * this.priorityWeights.taskRelatedness;
+    
     // 确保优先级在0-100范围内
-    return Math.max(0, Math.min(100, Math.round(priority)));
+    const finalPriority = Math.max(0, Math.min(100, Math.round(priority)));
+    
+    // 更新缓存
+    this.updateCache(cacheKey, finalPriority);
+    
+    return finalPriority;
+  }
+  
+  /**
+   * 计算任务相关性
+   * @param {Object} reminder - 提醒对象
+   * @returns {number} 任务相关性分数 (0-100)
+   */
+  calculateTaskRelatedness(reminder) {
+    // 任务相关提醒：时间管理提醒或与任务相关的智能提醒
+    if (reminder.type === 'time_management' || 
+        (reminder.type === 'intelligent' && reminder.context?.taskRelated)) {
+      return 100; // 完全相关
+    } else {
+      return 0; // 不相关
+    }
+  }
+  
+  /**
+   * 使用规则引擎计算紧急程度
+   */
+  calculateUrgencyWithRules(reminder) {
+    // 遍历规则，找到第一个匹配的规则
+    for (const rule of this.ruleEngine.urgencyRules) {
+      if (rule.condition(reminder)) {
+        return rule.score;
+      }
+    }
+    
+    // 默认紧急程度
+    return 50;
+  }
+  
+  /**
+   * 使用规则引擎计算重要程度
+   */
+  calculateImportanceWithRules(reminder) {
+    // 遍历规则，找到第一个匹配的规则
+    for (const rule of this.ruleEngine.importanceRules) {
+      if (rule.condition(reminder)) {
+        return rule.score;
+      }
+    }
+    
+    // 默认重要程度
+    return 50;
+  }
+  
+  /**
+   * 生成缓存键
+   */
+  generateCacheKey(reminder) {
+    const { id, type, priority, updatedAt } = reminder;
+    return `${id}-${type}-${priority}-${updatedAt}`;
+  }
+  
+  /**
+   * 更新缓存
+   */
+  updateCache(key, value) {
+    // 如果缓存已满，删除最旧的条目
+    if (this.cache.size >= this.cacheSize) {
+      const firstKey = this.cache.keys().next().value;
+      this.cache.delete(firstKey);
+    }
+    
+    this.cache.set(key, value);
   }
 
   /**
-   * 计算紧急程度
+   * 计算紧急程度 - 保留原有方法用于兼容
    * @param {Object} reminder - 提醒对象
    * @returns {number} 紧急程度分数 (0-100)
    */
@@ -94,6 +228,107 @@ export class ReminderPrioritizer {
     }
     
     return urgency;
+  }
+  
+  // 规则条件方法
+  
+  /**
+   * 判断是否已过期
+   */
+  isOverdue(reminder) {
+    if (!reminder.triggerConditions || !reminder.triggerConditions.deadline) {
+      return false;
+    }
+    const now = new Date();
+    const deadline = new Date(reminder.triggerConditions.deadline);
+    return deadline < now;
+  }
+  
+  /**
+   * 判断是否非常紧急（1小时内）
+   */
+  isVeryUrgent(reminder) {
+    if (!reminder.triggerConditions || !reminder.triggerConditions.deadline) {
+      return false;
+    }
+    const now = new Date();
+    const deadline = new Date(reminder.triggerConditions.deadline);
+    const timeUntilDeadline = deadline - now;
+    return timeUntilDeadline > 0 && timeUntilDeadline < 60 * 60 * 1000;
+  }
+  
+  /**
+   * 判断是否紧急（1天内）
+   */
+  isUrgent(reminder) {
+    if (!reminder.triggerConditions || !reminder.triggerConditions.deadline) {
+      return false;
+    }
+    const now = new Date();
+    const deadline = new Date(reminder.triggerConditions.deadline);
+    const timeUntilDeadline = deadline - now;
+    return timeUntilDeadline > 0 && timeUntilDeadline < 24 * 60 * 60 * 1000;
+  }
+  
+  /**
+   * 判断是否中等紧急（3天内）
+   */
+  isMediumUrgent(reminder) {
+    if (!reminder.triggerConditions || !reminder.triggerConditions.deadline) {
+      return false;
+    }
+    const now = new Date();
+    const deadline = new Date(reminder.triggerConditions.deadline);
+    const timeUntilDeadline = deadline - now;
+    return timeUntilDeadline > 0 && timeUntilDeadline < 3 * 24 * 60 * 60 * 1000;
+  }
+  
+  /**
+   * 判断是否低紧急（1周内）
+   */
+  isLowUrgent(reminder) {
+    if (!reminder.triggerConditions || !reminder.triggerConditions.deadline) {
+      return false;
+    }
+    const now = new Date();
+    const deadline = new Date(reminder.triggerConditions.deadline);
+    const timeUntilDeadline = deadline - now;
+    return timeUntilDeadline > 0 && timeUntilDeadline < 7 * 24 * 60 * 60 * 1000;
+  }
+  
+  /**
+   * 判断是否关键任务
+   */
+  isCritical(reminder) {
+    // 关键任务：健康相关或标记为critical
+    return reminder.type === 'health_wellness' || 
+           (reminder.metadata && reminder.metadata.importance === 'critical');
+  }
+  
+  /**
+   * 判断是否高重要性
+   */
+  isHighImportance(reminder) {
+    // 高重要性：时间管理、健康或标记为high
+    return ['health_wellness', 'time_management'].includes(reminder.type) || 
+           (reminder.metadata && reminder.metadata.importance === 'high');
+  }
+  
+  /**
+   * 判断是否中等重要性
+   */
+  isMediumImportance(reminder) {
+    // 中等重要性：社交情感或智能提醒
+    return ['social_emotional', 'intelligent'].includes(reminder.type);
+  }
+  
+  /**
+   * 判断是否低重要性
+   */
+  isLowImportance(reminder) {
+    // 低重要性：环境或运势预测
+    return ['environmental', 'fortune_prediction'].includes(reminder.type) || 
+           (reminder.metadata && reminder.metadata.importance === 'low');
   }
 
   /**
@@ -180,9 +415,10 @@ export class ReminderPrioritizer {
   /**
    * 计算上下文相关性
    * @param {Object} reminder - 提醒对象
+   * @param {Object} context - 当前上下文信息
    * @returns {number} 上下文相关性分数 (0-100)
    */
-  async calculateContextRelevance(reminder) {
+  async calculateContextRelevance(reminder, context = {}) {
     let relevance = 50; // 默认中等相关性
     
     if (!reminder.context) {
@@ -204,6 +440,10 @@ export class ReminderPrioritizer {
     // 计算天气相关性
     const weatherRelevance = this.calculateWeatherRelevance(reminder);
     relevance += weatherRelevance * this.contextFactors.weather;
+    
+    // 计算界面相关性
+    const screenRelevance = this.calculateScreenRelevance(reminder, context.currentScreen);
+    relevance += screenRelevance * this.contextFactors.screen;
     
     return relevance;
   }
@@ -280,6 +520,31 @@ export class ReminderPrioritizer {
   }
 
   /**
+   * 计算界面相关性
+   * @param {Object} reminder - 提醒对象
+   * @returns {number} 界面相关性分数 (0-100)
+   */
+  calculateScreenRelevance(reminder, currentScreen) {
+    if (!currentScreen) {
+      return 50; // 无当前界面信息，默认中等相关性
+    }
+    
+    const relevantScreens = reminder.relevantScreens || reminder.context?.relevantScreens;
+    
+    // 如果提醒没有指定相关界面，则默认在所有界面有中等相关性
+    if (!relevantScreens || relevantScreens.length === 0) {
+      return 50;
+    }
+    
+    // 检查当前界面是否在提醒的相关界面列表中
+    if (relevantScreens.includes(currentScreen.id) || relevantScreens.includes('all')) {
+      return 90; // 高度相关
+    } else {
+      return 20; // 低相关性
+    }
+  }
+
+  /**
    * 计算时间适宜性
    * @param {Object} reminder - 提醒对象
    * @returns {number} 时间适宜性分数 (0-100)
@@ -330,13 +595,14 @@ export class ReminderPrioritizer {
   /**
    * 批量计算提醒优先级
    * @param {Array} reminders - 提醒对象数组
+   * @param {Object} context - 当前上下文信息
    * @returns {Array} 包含优先级的提醒数组
    */
-  async calculatePriorities(reminders) {
+  async calculatePriorities(reminders, context = {}) {
     const prioritizedReminders = [];
     
     for (const reminder of reminders) {
-      const priority = await this.calculatePriority(reminder);
+      const priority = await this.calculatePriority(reminder, context);
       prioritizedReminders.push({
         ...reminder,
         calculatedPriority: priority
@@ -357,6 +623,6 @@ export class ReminderPrioritizer {
     this.priorityWeights = null;
     this.contextFactors = null;
     
-    console.log('[ReminderPrioritizer] 优先级排序器已销毁');
+    errorHandler.info('优先级排序器已销毁', {}, 'priority_manager');
   }
 }

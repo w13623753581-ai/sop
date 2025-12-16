@@ -2,6 +2,10 @@
  * DataStoreCenter - 统一数据存储中心
  * 提供模块化数据管理，支持本地存储、数据验证、自动备份等功能
  */
+
+// 导入统一存储服务
+import { getLocalStorageItem, setLocalStorageItem, removeLocalStorageItem } from '../../../services/storageService.js';
+
 class DataStoreCenter {
   constructor() {
     this.modules = new Map();
@@ -323,6 +327,376 @@ class DataStoreCenter {
       maxSize: 500
     });
 
+    // 创意灵感集中营模块
+    this.setModuleConfig('CreativeInspiration', {
+      storageKey: 'sop_creativeinspiration',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 100件让你开心的能量小事模块
+    this.setModuleConfig('HappyThings', {
+      storageKey: 'sop_happythings',
+      defaultData: [
+        { id: '1', title: '早起喝一杯温水', category: 'energy', energyValue: 3, completed: false, photos: [], notes: '' },
+        { id: '2', title: '冥想5分钟', category: 'energy', energyValue: 4, completed: false, photos: [], notes: '' },
+        { id: '3', title: '做10分钟伸展运动', category: 'health', energyValue: 5, completed: false, photos: [], notes: '' },
+        { id: '4', title: '听一首喜欢的音乐', category: 'entertainment', energyValue: 4, completed: false, photos: [], notes: '' },
+        { id: '5', title: '写3件感恩的事', category: 'relationship', energyValue: 5, completed: false, photos: [], notes: '' },
+        { id: '6', title: '读10页书', category: 'learning', energyValue: 4, completed: false, photos: [], notes: '' },
+        { id: '7', title: '喝一杯咖啡或茶', category: 'energy', energyValue: 3, completed: false, photos: [], notes: '' },
+        { id: '8', title: '与家人或朋友通电话', category: 'relationship', energyValue: 5, completed: false, photos: [], notes: '' },
+        { id: '9', title: '做一次深呼吸练习', category: 'health', energyValue: 3, completed: false, photos: [], notes: '' },
+        { id: '10', title: '整理桌面', category: 'energy', energyValue: 4, completed: false, photos: [], notes: '' },
+        { id: '11', title: '晒太阳10分钟', category: 'energy', energyValue: 3, completed: false, photos: [], notes: '' },
+        { id: '12', title: '喝一杯温水加柠檬', category: 'energy', energyValue: 2, completed: false, photos: [], notes: '' },
+        { id: '13', title: '做5分钟瑜伽', category: 'energy', energyValue: 4, completed: false, photos: [], notes: '' },
+        { id: '14', title: '写一句鼓励自己的话', category: 'energy', energyValue: 3, completed: false, photos: [], notes: '' },
+        { id: '15', title: '闻喜欢的香气', category: 'energy', energyValue: 2, completed: false, photos: [], notes: '' },
+        { id: '16', title: '做一次眼保健操', category: 'energy', energyValue: 3, completed: false, photos: [], notes: '' },
+        { id: '17', title: '喝一杯热可可', category: 'energy', energyValue: 3, completed: false, photos: [], notes: '' },
+        { id: '18', title: '看一张喜欢的照片', category: 'energy', energyValue: 2, completed: false, photos: [], notes: '' },
+        { id: '19', title: '做一次颈椎按摩', category: 'energy', energyValue: 4, completed: false, photos: [], notes: '' },
+        { id: '20', title: '听一段自然声音', category: 'energy', energyValue: 3, completed: false, photos: [], notes: '' },
+        { id: '21', title: '吃一份健康的早餐', category: 'energy', energyValue: 5, completed: false, photos: [], notes: '' },
+        { id: '22', title: '整理衣柜5分钟', category: 'energy', energyValue: 3, completed: false, photos: [], notes: '' },
+        { id: '23', title: '浇花或植物', category: 'energy', energyValue: 2, completed: false, photos: [], notes: '' },
+        { id: '24', title: '做一次拉伸运动', category: 'energy', energyValue: 3, completed: false, photos: [], notes: '' },
+        { id: '25', title: '写一个小目标', category: 'energy', energyValue: 4, completed: false, photos: [], notes: '' }
+      ],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 200
+    });
+
+    // 阅读管理系统模块
+    this.setModuleConfig('ReadingManagement', {
+      storageKey: 'sop_readingmanagement',
+      defaultData: {
+        books: [],
+        readingLists: []
+      },
+      validation: (data) => data && Array.isArray(data.books) && Array.isArray(data.readingLists),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 资产管理系统模块
+    this.setModuleConfig('AssetManagement', {
+      storageKey: 'sop_assetmanagement',
+      defaultData: {
+        assets: [],
+        transactions: [],
+        budgets: []
+      },
+      validation: (data) => data && Array.isArray(data.assets) && Array.isArray(data.transactions) && Array.isArray(data.budgets),
+      autoBackup: true,
+      maxSize: 3000
+    });
+
+    // YO食谱管理器模块
+    this.setModuleConfig('RecipeManager', {
+      storageKey: 'sop_recipemanager',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 学习伴侣模块
+    this.setModuleConfig('LearningCompanion', {
+      storageKey: 'sop_learningcompanion',
+      defaultData: {
+        tasks: [],
+        resources: []
+      },
+      validation: (data) => data && Array.isArray(data.tasks) && Array.isArray(data.resources),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 史同资料馆模块
+    this.setModuleConfig('HistoricalMaterials', {
+      storageKey: 'sop_historicalmaterials',
+      defaultData: {
+        people: [],
+        events: [],
+        documents: [],
+        locations: [],
+        essays: []
+      },
+      validation: (data) => data && Array.isArray(data.people) && Array.isArray(data.events) && Array.isArray(data.documents),
+      autoBackup: true,
+      maxSize: 3000
+    });
+
+    // 课时管理系统模块
+    this.setModuleConfig('CourseHours', {
+      storageKey: 'sop_coursehours',
+      defaultData: {
+        courses: [],
+        attendances: [],
+        extraHours: []
+      },
+      validation: (data) => data && Array.isArray(data.courses) && Array.isArray(data.attendances),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 多年日记系统模块
+    this.setModuleConfig('MultiYearDiary', {
+      storageKey: 'sop_multiyear diary',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 3000
+    });
+
+    // 打工人的工作清单模块
+    this.setModuleConfig('WorkerTaskList', {
+      storageKey: 'sop_workertasklist',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // inBox Free模块
+    this.setModuleConfig('InBoxFree', {
+      storageKey: 'sop_inboxfree',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 设置规划器模块
+    this.setModuleConfig('SettingPlanner', {
+      storageKey: 'sop_settingplanner',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 1000
+    });
+
+    // 课程进度管理系统模块
+    this.setModuleConfig('CourseProgress', {
+      storageKey: 'sop_courseprogress',
+      defaultData: {
+        teachingPlans: [],
+        classProgresses: []
+      },
+      validation: (data) => data && Array.isArray(data.teachingPlans) && Array.isArray(data.classProgresses),
+      autoBackup: true,
+      maxSize: 1000
+    });
+
+    // SCAI习惯追踪系统模块
+    this.setModuleConfig('SCAIHabitTracking', {
+      storageKey: 'sop_scaihabittracking',
+      defaultData: {
+        habits: [],
+        dailyHabits: [],
+        weeklyOverviews: [],
+        monthlyDashboards: []
+      },
+      validation: (data) => data && Array.isArray(data.habits) && Array.isArray(data.dailyHabits),
+      autoBackup: true,
+      maxSize: 3000
+    });
+
+    // Notion「今天页」任务管理系统模块
+    this.setModuleConfig('TodayPageTasks', {
+      storageKey: 'sop_todaypagetasks',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 商品愿望清单模块
+    this.setModuleConfig('Wishlist', {
+      storageKey: 'sop_wishlist',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 1000
+    });
+
+    // 创意验证日志模块
+    this.setModuleConfig('CreativeValidation', {
+      storageKey: 'sop_creativevalidation',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 1000
+    });
+
+    // 习惯养成系统模块
+    this.setModuleConfig('HabitFormation', {
+      storageKey: 'sop_habitformation',
+      defaultData: {
+        goals: [],
+        habits: [],
+        keyResults: [],
+        excuses: [],
+        rewards: []
+      },
+      validation: (data) => data && Array.isArray(data.goals) && Array.isArray(data.habits),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 财务管理系统模块
+    this.setModuleConfig('FinancialManagement', {
+      storageKey: 'sop_financialmanagement',
+      defaultData: {
+        accounts: [],
+        transactions: []
+      },
+      validation: (data) => data && Array.isArray(data.accounts) && Array.isArray(data.transactions),
+      autoBackup: true,
+      maxSize: 3000
+    });
+
+    // 家庭健身馆模块
+    this.setModuleConfig('HomeGym', {
+      storageKey: 'sop_homegym',
+      defaultData: {
+        profile: null,
+        workoutPlans: [],
+        workoutLogs: [],
+        weightRecords: [],
+        mealLogs: []
+      },
+      validation: (data) => data && Array.isArray(data.workoutPlans) && Array.isArray(data.workoutLogs),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 十二周工作法 2.0 模块
+    this.setModuleConfig('TwelveWeekWorkMethod', {
+      storageKey: 'sop_twelveweekworkmethod',
+      defaultData: {
+        goals: [],
+        tactics: [],
+        tasks: [],
+        weeklyReviews: []
+      },
+      validation: (data) => data && Array.isArray(data.goals) && Array.isArray(data.tactics),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 米其林大厨清单模块
+    this.setModuleConfig('ChefRecipe', {
+      storageKey: 'sop_chefrecipe',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 人生复盘工具包模块
+    this.setModuleConfig('LifeReview', {
+      storageKey: 'sop_lifereview',
+      defaultData: {
+        lifeEvents: [],
+        reflections: [],
+        triggerAnalyses: [],
+        actionItems: []
+      },
+      validation: (data) => data && Array.isArray(data.lifeEvents) && Array.isArray(data.reflections),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 产品发布时间表跟踪器模块
+    this.setModuleConfig('ProductLaunchTracker', {
+      storageKey: 'sop_productlaunchtracker',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 1000
+    });
+
+    // 内容创作管理系统模块
+    this.setModuleConfig('ContentCreation', {
+      storageKey: 'sop_contentcreation',
+      defaultData: {
+        knowledgeAssets: [],
+        platforms: [],
+        contentTasks: [],
+        contents: [],
+        bookmarks: []
+      },
+      validation: (data) => data && Array.isArray(data.knowledgeAssets) && Array.isArray(data.platforms),
+      autoBackup: true,
+      maxSize: 3000
+    });
+
+    // 问题跟踪系统模块
+    this.setModuleConfig('IssueTracking', {
+      storageKey: 'sop_issuetracking',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 2000
+    });
+
+    // 人生设计系统模块
+    this.setModuleConfig('LifeDesign', {
+      storageKey: 'sop_lifedesign',
+      defaultData: {
+        assessments: [],
+        lifeViews: [],
+        designs: []
+      },
+      validation: (data) => data && Array.isArray(data.assessments) && Array.isArray(data.lifeViews),
+      autoBackup: true,
+      maxSize: 1000
+    });
+
+    // 阅读清单追踪系统模块
+    this.setModuleConfig('ReadingListTracking', {
+      storageKey: 'sop_readinglisttracking',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 1000
+    });
+
+    // PDCA循环工作法模块
+    this.setModuleConfig('PDCA', {
+      storageKey: 'sop_pdca',
+      defaultData: [],
+      validation: (data) => Array.isArray(data),
+      autoBackup: true,
+      maxSize: 1000
+    });
+
+    // 用户配置模块
+    this.setModuleConfig('UserProfile', {
+      storageKey: 'sop_userprofile',
+      defaultData: {
+        profile: null,
+        preferences: {
+          theme: 'light',
+          language: 'zh-CN',
+          notifications: {
+            enabled: true,
+            email: false,
+            push: true
+          }
+        }
+      },
+      validation: (data) => data && data.preferences,
+      autoBackup: true,
+      maxSize: 500
+    });
+
     console.log(`[DataStoreCenter] 已加载 ${this.moduleConfigs.size} 个模块配置`);
   }
 
@@ -404,14 +778,17 @@ class DataStoreCenter {
    * @param {string} key - 数据键（可选）
    * @returns {*}
    */
-  getData(moduleName, key = null) {
+  async getData(moduleName, key = null) {
+    // 如果未初始化，先等待初始化完成
     if (!this.isInitialized) {
-      throw new Error('DataStoreCenter 未初始化');
+      console.log(`[DataStoreCenter] 数据获取时自动初始化模块 ${moduleName}`);
+      await this.waitForInitialization();
     }
 
     const config = this.getModuleConfig(moduleName);
     if (!config.storageKey) {
-      throw new Error(`模块 ${moduleName} 未配置存储键`);
+      console.error(`[DataStoreCenter] 模块 ${moduleName} 未配置存储键，使用默认值`);
+      return key ? null : (config.defaultData || null);
     }
 
     try {
@@ -428,7 +805,7 @@ class DataStoreCenter {
 
       // 如果数据为空且存在默认值，返回默认值
       if (data === null && config.defaultData !== null) {
-        return key ? config.defaultData[key] : config.defaultData;
+        return key ? (config.defaultData[key] !== undefined ? config.defaultData[key] : null) : config.defaultData;
       }
 
       return data;
@@ -447,13 +824,13 @@ class DataStoreCenter {
     const config = this.getModuleConfig(moduleName);
     
     try {
-      const storedData = this.storage.getItem(config.storageKey);
+      const storedData = getLocalStorageItem(config.storageKey, null);
       
-      if (!storedData) {
+      if (storedData === null) {
         return config.defaultData;
       }
 
-      let data = JSON.parse(storedData);
+      let data = typeof storedData === 'string' ? JSON.parse(storedData) : storedData;
 
       // 数据解压缩
       if (config.compression && data.compressed) {
@@ -522,7 +899,7 @@ class DataStoreCenter {
       }
 
       // 保存数据
-      this.storage.setItem(config.storageKey, JSON.stringify(dataToStore));
+      setLocalStorageItem(config.storageKey, dataToStore);
 
       console.log(`[DataStoreCenter] 模块 ${moduleName} 数据保存成功`);
       
@@ -583,7 +960,7 @@ class DataStoreCenter {
         }
       } else {
         // 删除整个模块数据
-        this.storage.removeItem(config.storageKey);
+        removeLocalStorageItem(config.storageKey);
       }
 
       console.log(`[DataStoreCenter] 模块 ${moduleName} 数据删除成功`);

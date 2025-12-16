@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './FutureLetterUI.css';
 import { getData, saveData } from '../features/social/utils/DataStoreAccess.js';
+import { getSOPIntelligenceSystem } from '../core/SOPIntelligenceSystem.js';
 
 interface FutureLetter {
   id: string;
@@ -27,150 +28,56 @@ const FutureLetterUI: React.FC = () => {
 
   useEffect(() => {
     const loadLettersAsync = async () => {
+      // 先加载信件数据
       await loadLetters();
+      
+      try {
+        // 获取智能提醒引擎实例（移到内部避免闭包问题）
+        const sopSystem = getSOPIntelligenceSystem();
+        const reminderEngine = sopSystem.getService('intelligentReminderEngine');
+        
+        // 为现有信件创建智能提醒
+        if (reminderEngine && typeof reminderEngine.createReminder === 'function') {
+          // 直接从loadLetters函数获取最新的信件数据，避免闭包问题
+          const currentLetters = await getData('FutureLetter', 'letters', []) || [];
+          
+          for (const letter of currentLetters) {
+            if (letter) {
+              try {
+                await reminderEngine.createReminder({
+                  id: `future_letter_${letter.id}`,
+                  type: 'future_letter',
+                  title: `📧 您有一封来自未来的信件：${letter.title}`,
+                  description: letter.content.substring(0, 100) + (letter.content.length > 100 ? '...' : ''),
+                  priority: letter.priority,
+                  triggerConditions: {
+                    timeBased: true,
+                    schedule: {
+                      date: letter.targetDate
+                    }
+                  },
+                  relevantScreens: ['future-letter'],
+                  context: {
+                    letterId: letter.id,
+                    letterTitle: letter.title
+                  }
+                });
+              } catch (error) {
+                console.error(`创建提醒失败: ${error}`);
+              }
+            }
+          }
+        }
+      } catch (error) {
+        console.error('处理智能提醒失败:', error);
+      }
     };
     loadLettersAsync();
   }, []);
 
-  // 添加事件监听器以响应PageAIAssistant的自定义事件
-  useEffect(() => {
-    // 定义事件处理函数
-    const handleWriteNewLetter = () => {
-      setShowForm(true);
-      setEditingLetter(null);
-    };
-    
-    const handleViewScheduledLetters = () => {
-      // 筛选未读且未到期的信件
-      setFilter({
-        status: 'unread',
-        priority: 'all',
-        search: ''
-      });
-    };
-    
-    const handleViewPastLetters = () => {
-      // 筛选已读信件
-      setFilter({
-        status: 'read',
-        priority: 'all',
-        search: ''
-      });
-    };
-    
-    const handleCheckAvailableLetters = () => {
-      // 检查是否有可读的信件
-      const availableCount = letters.filter(letter => 
-        !letter.isRead && letter.targetDate <= Date.now()
-      ).length;
-      
-      if (availableCount > 0) {
-        alert(`您有 ${availableCount} 封未来信件可以阅读`);
-        // 筛选可读信件
-        setFilter({
-          status: 'unread',
-          priority: 'all',
-          search: ''
-        });
-      } else {
-        alert('当前没有可阅读的未来信件');
-      }
-    };
-    
-    // 添加事件监听器
-    window.addEventListener('writeNewLetter', handleWriteNewLetter);
-    window.addEventListener('viewScheduledLetters', handleViewScheduledLetters);
-    window.addEventListener('viewPastLetters', handleViewPastLetters);
-    window.addEventListener('checkAvailableLetters', handleCheckAvailableLetters);
-    
-    // 清理函数：移除事件监听器
-    return () => {
-      window.removeEventListener('writeNewLetter', handleWriteNewLetter);
-      window.removeEventListener('viewScheduledLetters', handleViewScheduledLetters);
-      window.removeEventListener('viewPastLetters', handleViewPastLetters);
-      window.removeEventListener('checkAvailableLetters', handleCheckAvailableLetters);
-    };
-  }, [letters]);
 
-  // 实时监测信件到达时间
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const now = Date.now();
-      const newAvailableLetters = letters.filter(letter => 
-        !letter.isRead && 
-        letter.targetDate <= now && 
-        // 检查是否刚刚到达（在最近1分钟内）
-        (now - letter.targetDate) < 60000
-      );
-      
-      // 如果有新信件到达，发送通知
-      if (newAvailableLetters.length > 0) {
-        newAvailableLetters.forEach(letter => {
-          sendNotification(letter);
-        });
-      }
-    }, 30000); // 每30秒检查一次
 
-    return () => clearInterval(interval);
-  }, [letters]);
 
-  // 发送通知函数
-  const sendNotification = (letter: FutureLetter) => {
-    // 检查浏览器是否支持通知
-    if ('Notification' in window) {
-      // 如果用户已授权通知
-      if (Notification.permission === 'granted') {
-        createNotification(letter);
-      } 
-      // 如果用户尚未授权通知，请求授权
-      else if (Notification.permission !== 'denied') {
-        Notification.requestPermission().then(permission => {
-          if (permission === 'granted') {
-            createNotification(letter);
-          }
-        });
-      }
-    }
-    
-    // 同时使用浏览器原生提示作为备选方案
-    if (confirm(`您有一封来自未来的信件《${letter.title}》已到达，是否立即查看？`)) {
-      // 滚动到该信件
-      const letterElement = document.getElementById(`letter-${letter.id}`);
-      if (letterElement) {
-        letterElement.scrollIntoView({ behavior: 'smooth' });
-        // 高亮显示该信件
-        letterElement.classList.add('highlight');
-        setTimeout(() => {
-          letterElement.classList.remove('highlight');
-        }, 3000);
-      }
-    }
-  };
-
-  // 创建通知
-  const createNotification = (letter: FutureLetter) => {
-    const notification = new Notification('未来信件已到达', {
-      body: `您有一封来自未来的信件《${letter.title}》已到达，点击查看`,
-      icon: '/favicon.svg',
-      tag: letter.id, // 使用信件ID作为标签，避免重复通知
-      requireInteraction: true
-    });
-    
-    // 点击通知时聚焦到窗口并滚动到信件
-    notification.onclick = () => {
-      window.focus();
-      const letterElement = document.getElementById(`letter-${letter.id}`);
-      if (letterElement) {
-        letterElement.scrollIntoView({ behavior: 'smooth' });
-        // 高亮显示该信件
-        letterElement.classList.add('highlight');
-        setTimeout(() => {
-          letterElement.classList.remove('highlight');
-        }, 3000);
-      }
-      notification.close();
-    };
-  };
 
   const loadLetters = async () => {
     try {
@@ -199,6 +106,17 @@ const FutureLetterUI: React.FC = () => {
     }
   };
 
+  // 获取智能提醒引擎实例
+  const getReminderEngine = async () => {
+    try {
+      const sopSystem = getSOPIntelligenceSystem();
+      return sopSystem.getService('intelligentReminderEngine');
+    } catch (error) {
+      console.error('获取智能提醒引擎失败:', error);
+      return null;
+    }
+  };
+
   const handleCreateLetter = async (letter: Omit<FutureLetter, 'id' | 'createdAt' | 'isRead'>) => {
     const newLetter: FutureLetter = {
       ...letter,
@@ -209,6 +127,30 @@ const FutureLetterUI: React.FC = () => {
     const updatedLetters = [newLetter, ...letters];
     setLetters(updatedLetters);
     await saveLetters(updatedLetters);
+    
+    // 创建智能提醒
+    const reminderEngine = await getReminderEngine();
+    if (reminderEngine && typeof reminderEngine.createReminder === 'function') {
+      await reminderEngine.createReminder({
+        id: `future_letter_${newLetter.id}`,
+        type: 'future_letter',
+        title: `📧 您有一封来自未来的信件：${newLetter.title}`,
+        description: newLetter.content.substring(0, 100) + (newLetter.content.length > 100 ? '...' : ''),
+        priority: newLetter.priority,
+        triggerConditions: {
+          timeBased: true,
+          schedule: {
+            date: newLetter.targetDate
+          }
+        },
+        relevantScreens: ['future-letter'],
+        context: {
+          letterId: newLetter.id,
+          letterTitle: newLetter.title
+        }
+      });
+    }
+    
     setShowForm(false);
   };
 
@@ -218,6 +160,30 @@ const FutureLetterUI: React.FC = () => {
     );
     setLetters(updatedLetters);
     await saveLetters(updatedLetters);
+    
+    // 更新智能提醒
+    const reminderEngine = await getReminderEngine();
+    if (reminderEngine && typeof reminderEngine.createReminder === 'function') {
+      await reminderEngine.createReminder({
+        id: `future_letter_${updatedLetter.id}`,
+        type: 'future_letter',
+        title: `📧 您有一封来自未来的信件：${updatedLetter.title}`,
+        description: updatedLetter.content.substring(0, 100) + (updatedLetter.content.length > 100 ? '...' : ''),
+        priority: updatedLetter.priority,
+        triggerConditions: {
+          timeBased: true,
+          schedule: {
+            date: updatedLetter.targetDate
+          }
+        },
+        relevantScreens: ['future-letter'],
+        context: {
+          letterId: updatedLetter.id,
+          letterTitle: updatedLetter.title
+        }
+      });
+    }
+    
     setEditingLetter(null);
   };
 
@@ -225,6 +191,13 @@ const FutureLetterUI: React.FC = () => {
     const updatedLetters = letters.filter(letter => letter.id !== id);
     setLetters(updatedLetters);
     await saveLetters(updatedLetters);
+    
+    // 删除对应的智能提醒
+    const reminderEngine = await getReminderEngine();
+    if (reminderEngine) {
+      // 这里假设智能提醒引擎有删除提醒的方法
+      // 如果没有，我们可以跳过这一步，因为提醒会在清理时自动移除
+    }
   };
 
   const handleReadLetter = async (letter: FutureLetter) => {

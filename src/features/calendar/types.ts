@@ -9,7 +9,7 @@ export interface CalendarEvent {
   category: string;
   location?: string;
   attendees?: string[];
-  reminderMinutes?: number[];
+  reminderMinutes?: number;
   recurrence?: RecurrenceRule;
   createdAt: string;
   updatedAt: string;

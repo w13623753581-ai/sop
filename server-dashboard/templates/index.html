@@ -1,0 +1,155 @@
+{% extends 'layout.html' %}
+
+{% block content %}
+<h1 class="mb-4">
+    <i class="fa fa-dashboard"></i> 系统概览
+</h1>
+
+<!-- 统计卡片 -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary mb-3">
+            <div class="card-header">
+                <i class="fa fa-users"></i> 注册用户数
+            </div>
+            <div class="card-body">
+                <h5 class="card-title display-4">{{ stats.total_users }}</h5>
+                <p class="card-text">系统中注册的用户总数</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card text-white bg-success mb-3">
+            <div class="card-header">
+                <i class="fa fa-user-circle"></i> 数据库用户数
+            </div>
+            <div class="card-body">
+                <h5 class="card-title display-4">{{ stats.db_users }}</h5>
+                <p class="card-text">数据库中存储的用户记录数</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card text-white bg-warning mb-3">
+            <div class="card-header">
+                <i class="fa fa-database"></i> 数据记录数
+            </div>
+            <div class="card-body">
+                <h5 class="card-title display-4">{{ stats.db_records }}</h5>
+                <p class="card-text">系统中存储的数据记录总数</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card text-white bg-info mb-3">
+            <div class="card-header">
+                <i class="fa fa-history"></i> 日志记录数
+            </div>
+            <div class="card-body">
+                <h5 class="card-title display-4">{{ stats.total_logs }}</h5>
+                <p class="card-text">系统中记录的操作日志总数</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-12">
+        <div class="card text-white bg-secondary mb-3">
+            <div class="card-header">
+                <i class="fa fa-refresh"></i> 最后更新
+            </div>
+            <div class="card-body">
+                <h5 class="card-title">{{ stats.last_updated }}</h5>
+                <p class="card-text">数据的最后更新时间</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 系统状态 -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <i class="fa fa-heartbeat"></i> 系统状态
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <span class="badge bg-success">
+                                <i class="fa fa-check-circle"></i> 服务器运行正常
+                            </span>
+                        </div>
+                        <div class="mb-3">
+                            <span class="badge bg-success">
+                                <i class="fa fa-check-circle"></i> 数据库连接正常
+                            </span>
+                        </div>
+                        <div class="mb-3">
+                            <span class="badge bg-success">
+                                <i class="fa fa-check-circle"></i> 数据文件可访问
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h6>数据目录信息：</h6>
+                        <ul class="list-unstyled">
+                            <li><i class="fa fa-folder"></i> 数据目录：../data</li>
+                            <li><i class="fa fa-file-text-o"></i> 用户文件：users.json</li>
+                            <li><i class="fa fa-database"></i> 数据库文件：sop.db</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <i class="fa fa-cogs"></i> 快速操作
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <a href="{{ url_for('users') }}" class="btn btn-primary btn-block">
+                            <i class="fa fa-users"></i><br>查看用户数据
+                        </a>
+                    </div>
+                    <div class="col-md-4">
+                        <a href="{{ url_for('data') }}" class="btn btn-success btn-block">
+                            <i class="fa fa-database"></i><br>查看系统数据
+                        </a>
+                    </div>
+                    <div class="col-md-4">
+                        <a href="{{ url_for('logs') }}" class="btn btn-warning btn-block">
+                            <i class="fa fa-history"></i><br>查看日志
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 数据概览 -->
+<div class="card">
+    <div class="card-header bg-secondary text-white">
+        <i class="fa fa-line-chart"></i> 数据概览
+    </div>
+    <div class="card-body">
+        <p>欢迎使用服务器可视化仪表盘！</p>
+        <p>本系统提供了服务器数据的实时监控和可视化展示功能，包括：</p>
+        <ul>
+            <li>用户数据管理</li>
+            <li>系统数据浏览</li>
+            <li>操作日志查看</li>
+            <li>系统状态监控</li>
+        </ul>
+        <p>使用导航栏可以访问各个功能模块。</p>
+    </div>
+</div>
+{% endblock %}

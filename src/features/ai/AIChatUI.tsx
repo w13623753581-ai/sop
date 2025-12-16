@@ -26,7 +26,7 @@ const AIChatUI: React.FC<AIChatUIProps> = ({ className = '' }) => {
   const [currentConversation, setCurrentConversation] = useState<AIChatConversation | null>(null);
   const [isModelModalOpen, setIsModelModalOpen] = useState(false);
   const [isConversationModalOpen, setIsConversationModalOpen] = useState(false);
-  const [selectedModel, setSelectedModel] = useState('ollama/llama2');
+  const [selectedModel, setSelectedModel] = useState('openai/GLM-4.1V-9B-Thinking');
   const [modelConfigs, setModelConfigs] = useState<AIModelConfig[]>([]);
   const [newConversationName, setNewConversationName] = useState('');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -212,11 +212,10 @@ const AIChatUI: React.FC<AIChatUIProps> = ({ className = '' }) => {
               value={selectedModel}
               onChange={(e) => setSelectedModel(e.target.value)}
             >
+              <option value="openai/GLM-4.1V-9B-Thinking">GLM-4.1V-9B-Thinking</option>
               <option value="ollama/llama2">Llama 2</option>
               <option value="ollama/mistral">Mistral</option>
               <option value="ollama/codellama">CodeLlama</option>
-              <option value="openai/gpt-3.5-turbo">GPT-3.5 Turbo</option>
-              <option value="openai/gpt-4">GPT-4</option>
             </select>
           </div>
         </div>
@@ -395,14 +394,10 @@ const AIChatUI: React.FC<AIChatUIProps> = ({ className = '' }) => {
                   onChange={(e) => setSelectedModel(e.target.value)}
                   className="form-select"
                 >
+                  <option value="openai/GLM-4.1V-9B-Thinking">GLM-4.1V-9B-Thinking</option>
                   <option value="ollama/llama2">Llama 2 (本地)</option>
                   <option value="ollama/mistral">Mistral (本地)</option>
                   <option value="ollama/codellama">CodeLlama (本地)</option>
-                  <option value="openai/gpt-3.5-turbo">GPT-3.5 Turbo (OpenAI)</option>
-                  <option value="openai/gpt-4">GPT-4 (OpenAI)</option>
-                  <option value="claude/claude-3-haiku">Claude 3 Haiku</option>
-                  <option value="claude/claude-3-sonnet">Claude 3 Sonnet</option>
-                  <option value="gemini/gemini-pro">Gemini Pro</option>
                 </select>
               </div>
               

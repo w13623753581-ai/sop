@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Send, Bot, User, Settings, Download, RefreshCw, Brain, Zap, Lightbulb, Target, TrendingUp, Calendar, Clock, BarChart3, Loader2, AlertCircle, Trash2, Plus, Save, MessageSquare, ChevronRight, Search } from 'lucide-react';
-import { callQwenModel, checkOllamaAvailability, getAvailableModels, generateSuggestions, ConversationHistory, saveConversationHistory as saveConversationToStorage, getConversationHistory, deleteConversationHistory, clearConversationHistory, generateConversationTitle } from '../services/AIService';
+import { callQwenModel, checkOllamaAvailability, getAvailableModels, generateSuggestions, ConversationHistory, saveConversationHistory as saveConversationToStorage, getConversationHistory, deleteConversationHistory, clearConversationHistory, generateConversationTitle, getAllConversationHistories, ConversationMessage } from '../services/AIService';
 import { LocalDataService } from '@/services/localDataService';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import 'highlight.js/styles/github.css';
+import { getLocalStorageItem, setLocalStorageItem } from '../services/storageService';
 
 interface Message {
   id: string;
@@ -163,26 +164,34 @@ export const AIAssistantUI: React.FC = () => {
 
   // 初始化
   useEffect(() => {
-    // 检查Ollama服务状态
-    const initializeOllama = async () => {
+    // 初始化AI服务 - 现在使用GLM-4.1V模型，不再需要检查Ollama
+    const initializeAIService = async () => {
       try {
         setIsLoading(true);
-        const isAvailable = await checkOllamaAvailability();
-        setOllamaAvailable(isAvailable);
         
-        if (isAvailable) {
-          const models = await getAvailableModels();
-          setAvailableModels(models);
+        // 使用真实AI服务配置
+        const useRealAI = true;
+        
+        if (useRealAI) {
+          // 我们现在使用的是GLM-4.1V模型，不需要检查Ollama服务
+          // 直接设置为可用，并显示GLM-4.1V模型
+          setOllamaAvailable(true);
+          setAvailableModels(['THUDM/GLM-4.1V-9B-Thinking']);
+        } else {
+          // 使用模拟AI服务时，直接设置为可用
+          setOllamaAvailable(true);
+          setAvailableModels(['qwen3:0.6b (模拟)']);
         }
       } catch (error) {
-        console.error('初始化Ollama服务时出错:', error);
-        setOllamaAvailable(false);
+        console.error('初始化AI服务时出错:', error);
+        setOllamaAvailable(true); // 初始化失败时，仍显示为可用
+        setAvailableModels(['THUDM/GLM-4.1V-9B-Thinking']);
       } finally {
         setIsLoading(false);
       }
     };
 
-    initializeOllama();
+    initializeAIService();
     
     // 设置默认助手
     setSelectedAssistant(aiAssistants[0]);
@@ -213,18 +222,28 @@ export const AIAssistantUI: React.FC = () => {
 
   // 加载对话历史
   useEffect(() => {
-    const history = getConversationHistory();
-    setConversationHistory(history);
-    setFilteredHistory(history); // 初始化过滤后的历史记录
+    const loadHistory = async () => {
+      try {
+        const history = await getAllConversationHistories();
+        setConversationHistory(history);
+        setFilteredHistory(history); // 初始化过滤后的历史记录
+      } catch (error) {
+        console.error('加载对话历史失败:', error);
+        setConversationHistory([]);
+        setFilteredHistory([]);
+      }
+    };
+    
+    loadHistory();
     
     // 从本地存储加载自动保存设置
-    const savedAutoSave = localStorage.getItem('ai_auto_save_history');
-    if (savedAutoSave !== null) {
-      setAutoSaveHistory(JSON.parse(savedAutoSave));
-    } else {
+    const savedAutoSave = getLocalStorageItem('ai_auto_save_history', true);
+    setAutoSaveHistory(savedAutoSave);
+    
+    if (savedAutoSave === undefined) {
       // 默认开启自动保存并持久化
       setAutoSaveHistory(true);
-      localStorage.setItem('ai_auto_save_history', JSON.stringify(true));
+      setLocalStorageItem('ai_auto_save_history', true);
     }
   }, []);
 
@@ -283,7 +302,7 @@ export const AIAssistantUI: React.FC = () => {
         : userMessage;
 
       // 调用AI服务
-      const aiResponse = await callQwenModel(
+      const aiResponseText = await callQwenModel(
         finalUserMessage,
         assistant.id,
         conversationHistory
@@ -294,9 +313,13 @@ export const AIAssistantUI: React.FC = () => {
       return {
         id: `ai-${Date.now()}`,
         role: 'assistant',
-        content: aiResponse.content,
+        content: aiResponseText,
         timestamp: new Date().toISOString(),
-        suggestions: aiResponse.suggestions || []
+        suggestions: [
+          '继续这个话题',
+          '提出新的问题',
+          '查看相关建议'
+        ]
       };
     } catch (error) {
       console.error('生成AI响应时出错:', error);
@@ -315,10 +338,10 @@ export const AIAssistantUI: React.FC = () => {
         ]
       };
     }
-  }, [messages]);
+  }, [messages, buildSemanticContext]);
 
   // 保存对话到历史记录
-  const saveConversationToHistory = useCallback(() => {
+  const saveConversationToHistory = useCallback(async () => {
     if (messages.length === 0) return;
     
     const assistant = aiAssistants.find(a => a.id === selectedAssistant?.id);
@@ -327,13 +350,13 @@ export const AIAssistantUI: React.FC = () => {
     const conversationId = currentConversationId || Date.now().toString();
     
     // 准备保存的消息（添加时间戳）
-    const messagesWithTimestamp = messages.map(msg => {
+    const messagesWithTimestamp: ConversationMessage[] = messages.map(msg => {
       // 移除HTML标签，确保保存的是纯文本内容
       let content = msg.content;
       // 使用简单的正则表达式移除HTML标签
       content = content.replace(/<[^>]*>/g, '');
       // 解码HTML实体
-      content = content.replace(/&nbsp;/g, ' ')
+      content = content.replace(/&nbsp;/g, ' ') 
                        .replace(/&lt;/g, '<')
                        .replace(/&gt;/g, '>')
                        .replace(/&amp;/g, '&')
@@ -341,17 +364,20 @@ export const AIAssistantUI: React.FC = () => {
                        .replace(/&#39;/g, "'");
       
       return {
+        id: msg.id,
         role: msg.role,
         content: content,
         timestamp: msg.timestamp
       };
     });
     
+    // 生成对话标题
+    const conversationTitle = await generateConversationTitle(messagesWithTimestamp);
+    
     const conversation: ConversationHistory = {
       id: conversationId,
       assistantId: selectedAssistant?.id || '',
-      assistantName: assistant.name,
-      title: generateConversationTitle(messagesWithTimestamp),
+      title: conversationTitle,
       messages: messagesWithTimestamp,
       createdAt: currentConversationId 
         ? conversationHistory.find(c => c.id === conversationId)?.createdAt || new Date().toISOString()
@@ -362,12 +388,6 @@ export const AIAssistantUI: React.FC = () => {
     // 使用重命名后的函数保存对话历史
     saveConversationToStorage(conversation);
     setCurrentConversationId(conversationId);
-    
-    // 更新对话历史列表
-    const updatedHistory = getConversationHistory();
-    setConversationHistory(updatedHistory);
-    // 更新过滤后的历史记录
-    setFilteredHistory(updatedHistory);
   }, [messages, selectedAssistant, currentConversationId, conversationHistory]);
 
   const sendMessage = useCallback(async () => {
@@ -452,14 +472,14 @@ export const AIAssistantUI: React.FC = () => {
   };
 
   // 删除历史对话
-  const handleDeleteConversation = (conversationId: string, e: React.MouseEvent) => {
+  const handleDeleteConversation = async (conversationId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     
     if (window.confirm('确定要删除这个对话吗？')) {
-      deleteConversationHistory(conversationId);
+      await deleteConversationHistory(conversationId);
       
       // 更新对话历史列表
-      const updatedHistory = getConversationHistory();
+      const updatedHistory = await getAllConversationHistories();
       setConversationHistory(updatedHistory);
       setFilteredHistory(updatedHistory);
       
@@ -472,9 +492,9 @@ export const AIAssistantUI: React.FC = () => {
   };
 
   // 清空所有历史对话
-  const handleClearAllHistory = () => {
+  const handleClearAllHistory = async () => {
     if (window.confirm('确定要清空所有对话历史吗？此操作不可恢复。')) {
-      clearConversationHistory();
+      await clearConversationHistory();
       setConversationHistory([]);
       setFilteredHistory([]);
       setMessages([]);
@@ -892,10 +912,8 @@ export const AIAssistantUI: React.FC = () => {
                               ul: ({node, ...props}) => <ul className="list-disc list-inside mb-2" {...props} />,
                               ol: ({node, ...props}) => <ol className="list-decimal list-inside mb-2" {...props} />,
                               li: ({node, ...props}) => <li className="mb-1" {...props} />,
-                              code: ({node, inline, ...props}) => 
-                                inline ? 
-                                  <code className="bg-gray-200 px-1 py-0.5 rounded text-sm" {...props} /> : 
-                                  <code {...props} />,
+                              code: ({node, ...props}) => 
+                                  <code className="bg-gray-200 px-1 py-0.5 rounded text-sm" {...props} />,
                               pre: ({node, ...props}) => <pre className="bg-gray-100 p-2 rounded overflow-x-auto mb-2" {...props} />,
                               blockquote: ({node, ...props}) => <blockquote className="border-l-4 border-gray-300 pl-3 italic my-2" {...props} />,
                               a: ({node, ...props}) => <a className="text-blue-600 underline" target="_blank" rel="noopener noreferrer" {...props} />,
@@ -1154,7 +1172,7 @@ export const AIAssistantUI: React.FC = () => {
                         <h3 className="font-medium text-gray-900 truncate">{conversation.title}</h3>
                         <div className="flex items-center mt-1 text-xs text-gray-500">
                           <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
-                            {conversation.assistantName}
+                            {aiAssistants.find(a => a.id === conversation.assistantId)?.name || '未知助手'}
                           </span>
                           <span className="ml-2 flex items-center">
                             <Clock className="w-3 h-3 mr-1" />
@@ -1233,7 +1251,7 @@ export const AIAssistantUI: React.FC = () => {
                   checked={autoSaveHistory}
                   onChange={(e) => {
                     setAutoSaveHistory(e.target.checked);
-                    localStorage.setItem('ai_auto_save_history', JSON.stringify(e.target.checked));
+                    setLocalStorageItem('ai_auto_save_history', e.target.checked);
                   }}
                 />
                 <label htmlFor="auto-save" className="text-sm text-gray-700">

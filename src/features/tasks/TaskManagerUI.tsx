@@ -1,24 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Check, X, Edit3, Trash2, Calendar, Clock, Flag, Filter, Search, BarChart3, Target, AlertCircle } from 'lucide-react';
-
-interface Task {
-  id: string;
-  title: string;
-  description: string;
-  priority: 'low' | 'medium' | 'high' | 'urgent';
-  status: 'pending' | 'in-progress' | 'completed' | 'cancelled';
-  category: string;
-  dueDate?: Date;
-  createdAt: Date;
-  completedAt?: Date;
-  tags: string[];
-  estimatedTime?: number; // 预计完成时间（分钟）
-  actualTime?: number; // 实际完成时间（分钟）
-  subtasks: SubTask[];
-  notes: string;
-  reminder?: Date;
-  repeat?: 'daily' | 'weekly' | 'monthly' | 'yearly';
-}
+import { Task, TaskPriority, TaskStatus } from '../../core/unified/UnifiedDataModel';
 
 interface SubTask {
   id: string;
@@ -81,79 +63,16 @@ const TaskManagerUI: React.FC = () => {
     cancelled: { label: '已取消', color: '#6B7280', icon: '❌' }
   };
 
-  // 生成模拟数据
-  const generateMockTasks = (): Task[] => {
-    const mockTasks: Task[] = [];
-    const now = new Date();
-    
-    for (let i = 0; i < 15; i++) {
-      const dueDate = new Date(now);
-      dueDate.setDate(dueDate.getDate() + Math.floor(Math.random() * 14) - 7);
-      
-      const priorities: Task['priority'][] = ['low', 'medium', 'high', 'urgent'];
-      const statuses: Task['status'][] = ['pending', 'in-progress', 'completed', 'cancelled'];
-      
-      mockTasks.push({
-        id: `task_${i}`,
-        title: [
-          '完成项目报告',
-          '准备会议材料',
-          '学习新技术',
-          '锻炼身体',
-          '整理文件',
-          '回复邮件',
-          '制定计划',
-          '代码审查',
-          '客户沟通',
-          '数据分析',
-          '文档编写',
-          '团队讨论',
-          '系统测试',
-          '需求调研',
-          '方案设计'
-        ][i],
-        description: `这是任务 ${i + 1} 的详细描述，包含了具体的执行步骤和注意事项。`,
-        priority: priorities[Math.floor(Math.random() * priorities.length)],
-        status: statuses[Math.floor(Math.random() * statuses.length)],
-        category: categories[Math.floor(Math.random() * categories.length)],
-        dueDate: Math.random() > 0.3 ? dueDate : undefined,
-        createdAt: new Date(now.getTime() - Math.random() * 7 * 24 * 60 * 60 * 1000),
-        completedAt: Math.random() > 0.5 ? new Date() : undefined,
-        tags: ['重要', '紧急', '长期'][Math.floor(Math.random() * 3)].split(' '),
-        estimatedTime: Math.floor(Math.random() * 120) + 30,
-        actualTime: Math.floor(Math.random() * 150) + 20,
-        subtasks: [
-          {
-            id: `subtask_${i}_1`,
-            title: '子任务 1',
-            completed: Math.random() > 0.5,
-            createdAt: new Date()
-          },
-          {
-            id: `subtask_${i}_2`,
-            title: '子任务 2',
-            completed: Math.random() > 0.5,
-            createdAt: new Date()
-          }
-        ],
-        notes: '这是一个重要的任务，需要仔细完成。',
-        reminder: Math.random() > 0.7 ? new Date(Date.now() + Math.random() * 24 * 60 * 60 * 1000) : undefined
-      });
-    }
-    
-    return mockTasks.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  };
-
   // 加载任务数据
+  // 模拟任务数据，实际应从统一数据服务获取
   const loadTasks = async () => {
     setIsLoading(true);
     try {
-      // 模拟API调用延迟
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // 模拟从统一数据服务获取任务数据
+      const mockTasks: Task[] = [];
       
-      const mockData = generateMockTasks();
-      setTasks(mockData);
-      applyFilters(mockData);
+      setTasks(mockTasks);
+      applyFilters(mockTasks);
     } catch (error) {
       console.error('加载任务失败:', error);
     } finally {
@@ -196,12 +115,12 @@ const TaskManagerUI: React.FC = () => {
           if (!a.dueDate && !b.dueDate) return 0;
           if (!a.dueDate) return 1;
           if (!b.dueDate) return -1;
-          return a.dueDate.getTime() - b.dueDate.getTime();
+          return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
         case 'priority':
           const priorityOrder = { urgent: 4, high: 3, medium: 2, low: 1 };
           return priorityOrder[b.priority] - priorityOrder[a.priority];
         case 'createdAt':
-          return b.createdAt.getTime() - a.createdAt.getTime();
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
         case 'title':
           return a.title.localeCompare(b.title);
         default:
@@ -223,14 +142,30 @@ const TaskManagerUI: React.FC = () => {
       priority: formData.priority,
       status: 'pending',
       category: formData.category,
-      dueDate: formData.dueDate ? new Date(formData.dueDate) : undefined,
-      createdAt: new Date(),
+      dueDate: formData.dueDate ? new Date(formData.dueDate).toISOString() : null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       tags: formData.tags ? formData.tags.split(',').map(tag => tag.trim()) : [],
-      estimatedTime: formData.estimatedTime ? parseInt(formData.estimatedTime) : undefined,
-      notes: formData.notes,
-      reminder: formData.reminder ? new Date(formData.reminder) : undefined,
-      repeat: formData.repeat || undefined,
-      subtasks: []
+      estimatedTime: formData.estimatedTime ? parseInt(formData.estimatedTime) : 0,
+      actualTime: 0,
+      completedAt: null,
+      reminders: formData.reminder ? [{ id: `reminder_${Date.now()}`, minutes: 0, enabled: true }] : [],
+      repeat: formData.repeat || null,
+      subtasks: [],
+      parentId: null,
+      isExpanded: true,
+      level: 0,
+      progress: 0,
+      pomodoros: 0,
+      projectId: null,
+      isCalendarEvent: false,
+      location: undefined,
+      attendees: undefined,
+      color: undefined,
+      allDay: undefined,
+      recurrence: undefined,
+      reminderMinutes: undefined,
+      userId: 'user_123'
     };
 
     const updatedTasks = [newTask, ...tasks];
@@ -260,7 +195,8 @@ const TaskManagerUI: React.FC = () => {
         return {
           ...task,
           status: newStatus,
-          completedAt: newStatus === 'completed' ? new Date() : undefined
+          completedAt: newStatus === 'completed' ? new Date().toISOString() : null,
+          updatedAt: new Date().toISOString()
         };
       }
       return task;
@@ -280,10 +216,10 @@ const TaskManagerUI: React.FC = () => {
   const getTaskStats = (): TaskStats => {
     const total = tasks.length;
     const completed = tasks.filter(task => task.status === 'completed').length;
-    const inProgress = tasks.filter(task => task.status === 'in-progress').length;
+    const inProgress = tasks.filter(task => task.status === 'in_progress').length;
     const now = new Date();
     const overdue = tasks.filter(task => 
-      task.dueDate && task.dueDate < now && task.status !== 'completed'
+      task.dueDate && new Date(task.dueDate) < now && task.status !== 'completed'
     ).length;
     const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
 
@@ -293,12 +229,12 @@ const TaskManagerUI: React.FC = () => {
   // 计算过期任务
   const isOverdue = (task: Task) => {
     if (!task.dueDate || task.status === 'completed') return false;
-    return new Date() > task.dueDate;
+    return new Date() > new Date(task.dueDate);
   };
 
   // 格式化日期
-  const formatDate = (date: Date) => {
-    return date.toLocaleDateString('zh-CN', { 
+  const formatDate = (date: string) => {
+    return new Date(date).toLocaleDateString('zh-CN', { 
       month: 'short', 
       day: 'numeric',
       hour: '2-digit',
@@ -474,14 +410,14 @@ const TaskManagerUI: React.FC = () => {
                 <div className="task-actions">
                   {task.status === 'pending' && (
                     <button
-                      onClick={() => updateTaskStatus(task.id, 'in-progress')}
+                      onClick={() => updateTaskStatus(task.id, 'in_progress')}
                       className="action-btn start-btn"
                       title="开始任务"
                     >
                       🚀
                     </button>
                   )}
-                  {task.status === 'in-progress' && (
+                  {task.status === 'in_progress' && (
                     <button
                       onClick={() => updateTaskStatus(task.id, 'completed')}
                       className="action-btn complete-btn"
@@ -509,14 +445,14 @@ const TaskManagerUI: React.FC = () => {
                     {task.subtasks.map(subtask => (
                       <div key={subtask.id} className="subtask">
                         <input
-                          type="checkbox"
-                          checked={subtask.completed}
-                          onChange={() => {}}
-                          className="subtask-checkbox"
-                        />
-                        <span className={subtask.completed ? 'completed' : ''}>
-                          {subtask.title}
-                        </span>
+                            type="checkbox"
+                            checked={!!subtask.completedAt}
+                            onChange={() => {}}
+                            className="subtask-checkbox"
+                          />
+                          <span className={subtask.completedAt ? 'completed' : ''}>
+                            {subtask.title}
+                          </span>
                       </div>
                     ))}
                   </div>
@@ -545,9 +481,9 @@ const TaskManagerUI: React.FC = () => {
                   </div>
                 </div>
 
-                {task.notes && (
+                {task.description && (
                   <div className="task-notes">
-                    <strong>备注:</strong> {task.notes}
+                    <strong>备注:</strong> {task.description}
                   </div>
                 )}
               </div>

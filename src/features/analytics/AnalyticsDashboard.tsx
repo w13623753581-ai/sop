@@ -39,72 +39,7 @@ const AnalyticsDashboard: React.FC = () => {
   const [analyticsData, setAnalyticsData] = useState<any>({});
   const [activeTab, setActiveTab] = useState<'overview' | 'tasks' | 'emotions' | 'pomodoro' | 'productivity'>('overview');
 
-  // 模拟数据分析 - 在实际应用中，这些数据将从各个模块获取
-  const generateMockData = () => {
-    const today = new Date();
-    const days = timeRange === '7d' ? 7 : timeRange === '30d' ? 30 : 90;
-    
-    const taskData = [];
-    const emotionData = [];
-    const pomodoroData = [];
-    const productivityData = [];
-    
-    for (let i = days - 1; i >= 0; i--) {
-      const date = new Date(today);
-      date.setDate(date.getDate() - i);
-      const dateStr = date.toISOString().split('T')[0];
-      
-      // 任务数据
-      taskData.push({
-        date: dateStr,
-        completed: Math.floor(Math.random() * 10) + 3,
-        created: Math.floor(Math.random() * 15) + 5,
-        overdue: Math.floor(Math.random() * 3),
-        completionRate: Math.floor(Math.random() * 40) + 60
-      });
-      
-      // 情绪数据
-      emotionData.push({
-        date: dateStr,
-        positive: Math.floor(Math.random() * 50) + 30,
-        neutral: Math.floor(Math.random() * 30) + 20,
-        negative: Math.floor(Math.random() * 20) + 5,
-        avgIntensity: Math.floor(Math.random() * 5) + 3
-      });
-      
-      // 番茄钟数据
-      pomodoroData.push({
-        date: dateStr,
-        sessions: Math.floor(Math.random() * 8) + 2,
-        focusTime: Math.floor(Math.random() * 180) + 60,
-        breaks: Math.floor(Math.random() * 6) + 2,
-        efficiency: Math.floor(Math.random() * 30) + 70
-      });
-      
-      // 综合生产力数据
-      productivityData.push({
-        date: dateStr,
-        score: Math.floor(Math.random() * 40) + 60,
-        tasks: Math.floor(Math.random() * 10) + 3,
-        focus: Math.floor(Math.random() * 8) + 2,
-        emotions: Math.floor(Math.random() * 50) + 50
-      });
-    }
-    
-    return {
-      taskData,
-      emotionData,
-      pomodoroData,
-      productivityData,
-      summary: {
-        totalTasks: taskData.reduce((sum, day) => sum + day.completed, 0),
-        avgCompletionRate: Math.floor(taskData.reduce((sum, day) => sum + day.completionRate, 0) / taskData.length),
-        totalFocusTime: pomodoroData.reduce((sum, day) => sum + day.focusTime, 0),
-        avgEmotionScore: Math.floor(emotionData.reduce((sum, day) => sum + day.positive, 0) / emotionData.length),
-        productivityTrend: productivityData[productivityData.length - 1]?.score - productivityData[0]?.score || 0
-      }
-    };
-  };
+
 
   const loadAnalyticsData = async () => {
     setIsLoading(true);
@@ -121,11 +56,8 @@ const AnalyticsDashboard: React.FC = () => {
       // 获取AI聊天数据
       const aiChatData = await dataStore.getData('aiChat');
       
-      // 生成模拟数据用于演示
-      const mockData = generateMockData();
-      
-      // 处理真实数据（如果有的话）
-      const processedData = await processRealData(mockData, taskData, emotionData, pomodoroData, aiChatData);
+      // 处理真实数据
+      const processedData = await processRealData(taskData, emotionData, pomodoroData, aiChatData);
       
       setAnalyticsData(processedData);
     } catch (error) {
@@ -136,7 +68,7 @@ const AnalyticsDashboard: React.FC = () => {
     }
   };
 
-  const processRealData = async (mockData: any, taskData: any, emotionData: any, pomodoroData: any, aiChatData: any) => {
+  const processRealData = async (taskData: any, emotionData: any, pomodoroData: any, aiChatData: any) => {
     try {
       // 初始化AI模型管理器
       const aiModelManager = new AIModelManager();
@@ -146,9 +78,9 @@ const AnalyticsDashboard: React.FC = () => {
       const analysisPrompt = `
         基于以下用户数据，请提供深度分析并生成JSON格式的分析结果：
         
-        任务数据：${JSON.stringify(taskData || mockData.taskData)}
-        情绪数据：${JSON.stringify(emotionData || mockData.emotionData)}
-        番茄钟数据：${JSON.stringify(pomodoroData || mockData.pomodoroData)}
+        任务数据：${JSON.stringify(taskData || {})}
+        情绪数据：${JSON.stringify(emotionData || {})}
+        番茄钟数据：${JSON.stringify(pomodoroData || {})}
         AI聊天数据：${JSON.stringify(aiChatData || {})}
         
         请分析：
@@ -190,28 +122,48 @@ const AnalyticsDashboard: React.FC = () => {
         };
       }
       
-      // 将AI分析结果整合到数据中
-      const enhancedData = {
-        ...mockData,
-        aiAnalysis: aiAnalysis,
+      // 初始化空数据结构
+      const emptyData = {
+        taskData: [],
+        emotionData: [],
+        pomodoroData: [],
+        productivityData: [],
         summary: {
-          ...mockData.summary,
-          insights: aiAnalysis.insights,
-          recommendations: aiAnalysis.recommendations,
-          patterns: aiAnalysis.patterns,
-          productivityScore: aiAnalysis.productivityScore,
-          efficiencyTrend: aiAnalysis.efficiencyTrend,
-          emotionTrend: aiAnalysis.emotionTrend,
-          focusTrend: aiAnalysis.focusTrend
+          totalTasks: 0,
+          avgCompletionRate: 0,
+          totalFocusTime: 0,
+          avgEmotionScore: 0,
+          productivityTrend: 0,
+          ...aiAnalysis
         }
       };
       
-      return enhancedData;
-    } catch (error) {
-      console.error('AI分析失败，使用模拟数据:', error);
-      // 如果AI分析失败，返回模拟数据
       return {
-        ...mockData,
+        ...emptyData,
+        aiAnalysis: aiAnalysis
+      };
+    } catch (error) {
+      console.error('AI分析失败，使用默认数据:', error);
+      // 如果AI分析失败，返回空数据结构
+      return {
+        taskData: [],
+        emotionData: [],
+        pomodoroData: [],
+        productivityData: [],
+        summary: {
+          totalTasks: 0,
+          avgCompletionRate: 0,
+          totalFocusTime: 0,
+          avgEmotionScore: 0,
+          productivityTrend: 0,
+          insights: ['工作模式稳定', '专注力有待提升', '情绪状态良好'],
+          recommendations: ['增加休息频率', '优化任务安排', '保持积极心态'],
+          patterns: ['上午效率高', '下午易疲劳', '晚上创造力强'],
+          productivityScore: 75,
+          efficiencyTrend: 'stable',
+          emotionTrend: 'stable',
+          focusTrend: 'improving'
+        },
         aiAnalysis: {
           insights: ['工作模式稳定', '专注力有待提升', '情绪状态良好'],
           recommendations: ['增加休息频率', '优化任务安排', '保持积极心态'],

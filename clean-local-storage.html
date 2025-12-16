@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>清理本地存储 - SOP应用</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        p {
+            color: #666;
+            line-height: 1.6;
+        }
+        .button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            display: block;
+            margin: 20px auto;
+            transition: background-color 0.3s;
+        }
+        .button:hover {
+            background-color: #45a049;
+        }
+        .button.danger {
+            background-color: #f44336;
+        }
+        .button.danger:hover {
+            background-color: #da190b;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 4px;
+            background-color: #e8f5e8;
+            color: #2e7d32;
+        }
+        .warning {
+            background-color: #fff3e0;
+            color: #e65100;
+        }
+        .info {
+            background-color: #e3f2fd;
+            color: #1565c0;
+        }
+    </style>
+</head>
+<body>
+    <h1>清理本地存储</h1>
+    <p>这个页面用于清理SOP应用的本地存储数据，解决登录失败问题。</p>
+    <p>当前问题：登录时系统尝试从本地存储回退登录，但本地存储中的用户密码已过时，导致登录失败。</p>
+    
+    <h2>清理选项</h2>
+    <button class="button" onclick="cleanUsersData()">清理用户数据 (推荐)</button>
+    <button class="button danger" onclick="cleanAllData()">清理所有SOP数据</button>
+    <button class="button" onclick="showData()">查看当前存储数据</button>
+    
+    <div id="result" class="result" style="display: none;"></div>
+    
+    <script>
+        // 清理用户数据（推荐）
+        function cleanUsersData() {
+            const resultDiv = document.getElementById('result');
+            
+            try {
+                // 删除用户数据
+                localStorage.removeItem('sop-users');
+                localStorage.removeItem('user-testuser-sop-users');
+                localStorage.removeItem('user-mj62buwrclglvy95-sop-users');
+                localStorage.removeItem('user-0a9974f4-1746-4501-8652-a80d731080be-sop-users');
+                
+                resultDiv.innerHTML = '<strong>✅ 清理成功！</strong><br>已删除以下数据：<br>- sop-users<br>- user-testuser-sop-users<br>- user-mj62buwrclglvy95-sop-users<br>- user-0a9974f4-1746-4501-8652-a80d731080be-sop-users';
+                resultDiv.className = 'result';
+            } catch (error) {
+                resultDiv.innerHTML = '<strong>❌ 清理失败：</strong>' + error.message;
+                resultDiv.className = 'result warning';
+            }
+            
+            resultDiv.style.display = 'block';
+        }
+        
+        // 清理所有SOP数据
+        function cleanAllData() {
+            const resultDiv = document.getElementById('result');
+            
+            try {
+                // 只清理SOP相关的数据
+                let removedKeys = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key && (key.startsWith('sop-') || key.startsWith('user-'))) {
+                        localStorage.removeItem(key);
+                        removedKeys.push(key);
+                    }
+                }
+                
+                resultDiv.innerHTML = `<strong>✅ 清理成功！</strong><br>已删除 ${removedKeys.length} 个SOP相关数据项。`;
+                resultDiv.className = 'result';
+            } catch (error) {
+                resultDiv.innerHTML = '<strong>❌ 清理失败：</strong>' + error.message;
+                resultDiv.className = 'result warning';
+            }
+            
+            resultDiv.style.display = 'block';
+        }
+        
+        // 查看当前存储数据
+        function showData() {
+            const resultDiv = document.getElementById('result');
+            
+            try {
+                let data = '';
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key && (key.startsWith('sop-') || key.startsWith('user-'))) {
+                        const value = localStorage.getItem(key);
+                        const valuePreview = value.length > 100 ? value.substring(0, 100) + '...' : value;
+                        data += `<strong>${key}</strong>: ${valuePreview}<br>`;
+                    }
+                }
+                
+                if (data === '') {
+                    data = '没有找到SOP相关数据';
+                }
+                
+                resultDiv.innerHTML = data;
+                resultDiv.className = 'result info';
+            } catch (error) {
+                resultDiv.innerHTML = '<strong>❌ 读取失败：</strong>' + error.message;
+                resultDiv.className = 'result warning';
+            }
+            
+            resultDiv.style.display = 'block';
+        }
+        
+        // 页面加载时自动显示数据
+        window.onload = function() {
+            showData();
+        };
+    </script>
+</body>
+</html>

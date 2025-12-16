@@ -14,6 +14,7 @@ import {
   Legend,
   Filler
 } from 'chart.js';
+import ResetButton from './common/ResetButton';
 
 ChartJS.register(
   CategoryScale,
@@ -69,7 +70,7 @@ interface EmotionFormData {
   physicalSymptoms: string[];
   behavioralChanges: string[];
   copingStrategies: string[];
-  tags: string;
+  tags: string | string[];
   location: string;
   weather: string;
   socialContext: string;
@@ -124,7 +125,7 @@ const EmotionMonitorUI: React.FC = () => {
     socialContext: '独处',
     physicalState: '正常',
     physicalSymptoms: [],
-    behaviorChanges: [],
+    behavioralChanges: [],
     copingStrategies: [],
     tags: []
   });
@@ -162,7 +163,7 @@ const EmotionMonitorUI: React.FC = () => {
         socialContext: '独处',
         physicalState: '正常',
         physicalSymptoms: [],
-        behaviorChanges: [],
+        behavioralChanges: [],
         copingStrategies: [],
         tags: []
       });
@@ -196,7 +197,7 @@ const EmotionMonitorUI: React.FC = () => {
         socialContext: '独处',
         physicalState: '正常',
         physicalSymptoms: [],
-        behaviorChanges: [],
+        behavioralChanges: [],
         copingStrategies: [],
         tags: []
       });
@@ -222,134 +223,52 @@ const EmotionMonitorUI: React.FC = () => {
       setLoading(true);
       console.log('🔄 开始加载情绪数据...');
       
-      // 首先清除任何可能缓存的数据
-      console.log('🗑️ 清除数据缓存...');
-      
       // 使用DataStoreCenter加载数据
       console.log('📥 从DataStoreCenter加载数据...');
       const storedData = await getData('EmotionMonitor', 'records', []);
       
       console.log('📊 原始存储数据:', storedData);
       
-      if (storedData && Array.isArray(storedData) && storedData.length > 0) {
-        // 确保数据格式正确
-        const validRecords = storedData.filter(record => 
-          record && record.id && record.emotion && record.timestamp
-        );
-        
-        if (validRecords.length > 0) {
-          setRecords(validRecords);
-          console.log(`✅ 从DataStoreCenter成功加载了 ${validRecords.length} 条情绪记录:`, validRecords);
-        } else {
-          console.log('⚠️ 没有有效数据，使用默认示例数据');
-          // 如果没有有效数据，使用默认示例数据
-          const defaultData = createDefaultEmotionData();
-          setRecords(defaultData);
-          await saveData('EmotionMonitor', 'records', defaultData);
-          console.log('💾 默认数据已保存到DataStoreCenter:', defaultData);
-        }
-      } else {
-        console.log('📋 没有存储数据，使用默认示例数据');
-        // 如果没有存储数据，使用默认示例数据
-        const defaultData = createDefaultEmotionData();
-        setRecords(defaultData);
-        await saveData('EmotionMonitor', 'records', defaultData);
-        console.log('💾 默认数据已保存到DataStoreCenter:', defaultData);
-      }
+      // 确保数据格式正确
+      const validRecords = Array.isArray(storedData) ? storedData.filter(record => 
+        record && record.id && record.emotion && record.timestamp
+      ) : [];
+      
+      setRecords(validRecords);
+      console.log(`✅ 从DataStoreCenter成功加载了 ${validRecords.length} 条情绪记录`);
       
       setLoading(false);
       console.log('🎉 情绪数据加载完成');
     } catch (error) {
       console.error('❌ 加载情绪数据失败:', error);
       
-      // 如果DataStoreCenter不可用，使用默认数据
-      const defaultData = createDefaultEmotionData();
-      setRecords(defaultData);
+      // 如果DataStoreCenter不可用，使用空数据
+      setRecords([]);
       setLoading(false);
-      console.log('🔄 DataStoreCenter不可用，使用默认示例数据');
+      console.log('🔄 DataStoreCenter不可用，使用空数据');
     }
-  };
-
-  // 创建默认示例数据
-  const createDefaultEmotionData = (): EmotionRecord[] => {
-    const now = Date.now();
-    const dayMs = 86400000; // 一天的毫秒数
-    
-    // 创建过去30天的多样化数据
-    const defaultData: EmotionRecord[] = [];
-    
-    // 添加一些基本记录
-    defaultData.push({
-      id: '1',
-      emotion: '快乐',
-      intensity: 8,
-      trigger: '完成了一个重要项目',
-      note: '感觉很有成就感，团队合作很愉快',
-      timestamp: now - dayMs,
-      physicalSymptoms: ['精力充沛'],
-      behavioralChanges: ['工作效率提高'],
-      copingStrategies: ['庆祝'],
-      tags: ['工作', '成就'],
-      location: '办公室',
-      weather: '晴朗',
-      socialContext: '与同事一起',
-      physicalState: '良好'
-    });
-    
-    defaultData.push({
-      id: '2',
-      emotion: '焦虑',
-      intensity: 6,
-      trigger: '临近截止日期',
-      note: '担心无法按时完成任务',
-      timestamp: now - 2 * dayMs,
-      physicalSymptoms: ['心跳加速', '肌肉紧张'],
-      behavioralChanges: ['工作效率下降'],
-      copingStrategies: ['深呼吸', '制定计划'],
-      tags: ['工作压力'],
-      location: '办公室',
-      weather: '阴天',
-      socialContext: '独自一人',
-      physicalState: '疲劳'
-    });
-    
-    // 添加更多随机数据，使图表更有意义
-    const emotions = ['快乐', '悲伤', '愤怒', '焦虑', '恐惧', '惊讶', '厌恶', '期待', '信任', '平静', '兴奋', '困惑'];
-    const locations = ['办公室', '家里', '户外', '通勤路上'];
-    const weatherOptions = ['晴朗', '阴天', '雨天', '雪天', '雾天'];
-    const socialContexts = ['独处', '与朋友', '与家人', '与同事'];
-    
-    for (let i = 3; i <= 20; i++) {
-      const randomDaysAgo = Math.floor(Math.random() * 30);
-      const randomEmotion = emotions[Math.floor(Math.random() * emotions.length)];
-      const randomIntensity = Math.floor(Math.random() * 10) + 1;
-      const randomLocation = locations[Math.floor(Math.random() * locations.length)];
-      const randomWeather = weatherOptions[Math.floor(Math.random() * weatherOptions.length)];
-      const randomSocial = socialContexts[Math.floor(Math.random() * socialContexts.length)];
-      
-      defaultData.push({
-        id: i.toString(),
-        emotion: randomEmotion,
-        intensity: randomIntensity,
-        trigger: `随机触发因素 ${i}`,
-        note: `这是第${i}条测试记录`,
-        timestamp: now - randomDaysAgo * dayMs,
-        physicalSymptoms: [],
-        behavioralChanges: [],
-        copingStrategies: [],
-        tags: [],
-        location: randomLocation,
-        weather: randomWeather,
-        socialContext: randomSocial,
-        physicalState: '正常'
-      });
-    }
-    
-    return defaultData;
   };
 
   const calculateStats = () => {
-    if (records.length === 0) return;
+    if (records.length === 0) {
+      const emptyStats: EmotionStats = {
+        totalRecords: 0,
+        averageIntensity: 0,
+        mostFrequentEmotion: '无',
+        emotionDistribution: {},
+        weeklyTrend: [0, 0, 0, 0, 0, 0, 0],
+        monthlyTrend: [0, 0, 0, 0, 0, 0],
+        triggers: {},
+        patterns: {
+          time: {},
+          location: {},
+          weather: {},
+          social: {}
+        }
+      };
+      setStats(emptyStats);
+      return;
+    }
 
     const totalRecords = records.length;
     const averageIntensity = records.reduce((sum, record) => sum + record.intensity, 0) / totalRecords;
@@ -492,7 +411,7 @@ const EmotionMonitorUI: React.FC = () => {
       physicalSymptoms: quickFormData.physicalSymptoms,
       behavioralChanges: quickFormData.behavioralChanges,
       copingStrategies: quickFormData.copingStrategies,
-      tags: quickFormData.tags.join(',').split(',').map(t => t.trim()).filter(Boolean)
+      tags: Array.isArray(quickFormData.tags) ? quickFormData.tags : quickFormData.tags.split(',').map(t => t.trim()).filter(Boolean)
     };
 
     const newRecords = [newRecord, ...records];
@@ -519,6 +438,30 @@ const EmotionMonitorUI: React.FC = () => {
       copingStrategies: [],
       tags: []
     });
+  };
+
+  // 重置所有数据
+  const resetAllData = async () => {
+    try {
+      // 重置状态
+      setRecords([]);
+      setStats(null);
+      resetQuickForm();
+      setFilter({
+        emotion: '',
+        dateRange: 'week',
+        intensity: 0,
+        location: '',
+        weather: ''
+      });
+      
+      // 清除本地存储
+      await saveData('EmotionMonitor', 'records', []);
+      console.log('所有情绪数据已重置');
+    } catch (error) {
+      console.error('重置情绪数据失败:', error);
+      throw error;
+    }
   };
 
   const filteredRecords = records.filter(record => {
@@ -625,20 +568,41 @@ const EmotionMonitorUI: React.FC = () => {
     },
   };
 
-  const emotionDistributionData = stats ? {
-    labels: Object.keys(stats.emotionDistribution),
+  // 确保stats始终有值
+  const safeStats = stats || {
+    totalRecords: 0,
+    averageIntensity: 0,
+    mostFrequentEmotion: '无',
+    emotionDistribution: {},
+    weeklyTrend: [0, 0, 0, 0, 0, 0, 0],
+    monthlyTrend: [0, 0, 0, 0, 0, 0],
+    triggers: {},
+    patterns: {
+      time: {},
+      location: {},
+      weather: {},
+      social: {}
+    }
+  };
+
+  const emotionDistributionData = {
+    labels: Object.keys(safeStats.emotionDistribution),
     datasets: [{
-      data: Object.values(stats.emotionDistribution),
-      backgroundColor: Object.keys(stats.emotionDistribution).map(emotion => 
+      data: Object.values(safeStats.emotionDistribution),
+      backgroundColor: Object.keys(safeStats.emotionDistribution).map(emotion => 
         emotionTypes.find(e => e.name === emotion)?.color || '#ccc'
       ),
     }],
-  } : null;
+  };
 
   // 计算基于筛选数据的情绪分布
   const getFilteredEmotionDistribution = () => {
     const emotionDistribution: Record<string, number> = {};
-    filteredRecords.forEach(record => {
+    // 限制处理的数据量，防止性能问题
+    const maxRecords = 1000;
+    const recordsToProcess = filteredRecords.slice(0, maxRecords);
+    
+    recordsToProcess.forEach(record => {
       emotionDistribution[record.emotion] = (emotionDistribution[record.emotion] || 0) + 1;
     });
     return emotionDistribution;
@@ -1185,8 +1149,15 @@ const EmotionMonitorUI: React.FC = () => {
 
       {/* 控制面板 */}
       <div className="control-panel">
-        <div className="control-group">
+        <div className="control-group" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ marginBottom: '1rem', color: '#1F2937' }}>📝 快速记录情绪</h3>
+          <ResetButton
+            onReset={resetAllData}
+            confirmMessage="确定要重置所有情绪数据吗？此操作不可撤销。"
+            successMessage="情绪数据重置成功"
+            errorMessage="情绪数据重置失败"
+            className="ml-auto"
+          />
         </div>
         
         {/* 快速情绪记录表单 */}
@@ -1339,34 +1310,28 @@ const EmotionMonitorUI: React.FC = () => {
       </div>
 
       {/* 图表分析 */}
-      {stats && (
-        <div className="charts-section">
-          <div className="chart-container">
-            <h3>情绪分布</h3>
-            {filteredEmotionDistributionData && (
-              <div className="chart-wrapper">
-                <Doughnut data={filteredEmotionDistributionData} options={chartOptions} />
-              </div>
-            )}
-          </div>
-          
-          <div className="chart-container">
-            <h3>强度趋势</h3>
-            <div className="chart-wrapper">
-              <Line data={intensityTrendData} options={chartOptions} />
-            </div>
-          </div>
-          
-          <div className="chart-container">
-            <h3>周趋势</h3>
-            {weeklyTrendData && (
-              <div className="chart-wrapper">
-                <Line data={weeklyTrendData} options={chartOptions} />
-              </div>
-            )}
+      <div className="charts-section">
+        <div className="chart-container">
+          <h3>情绪分布</h3>
+          <div className="chart-wrapper">
+            <Doughnut data={filteredEmotionDistributionData} options={chartOptions} />
           </div>
         </div>
-      )}
+        
+        <div className="chart-container">
+          <h3>强度趋势</h3>
+          <div className="chart-wrapper">
+            <Line data={intensityTrendData} options={chartOptions} />
+          </div>
+        </div>
+        
+        <div className="chart-container">
+          <h3>周趋势</h3>
+          <div className="chart-wrapper">
+            <Line data={weeklyTrendData} options={chartOptions} />
+          </div>
+        </div>
+      </div>
 
       {/* 情绪记录列表 */}
       <div className="records-section">
@@ -1513,7 +1478,7 @@ const EmotionForm: React.FC<EmotionFormProps> = ({ initialData, onSubmit, onCanc
     physicalSymptoms: initialData?.physicalSymptoms || [],
     behavioralChanges: initialData?.behavioralChanges || [],
     copingStrategies: initialData?.copingStrategies || [],
-    tags: initialData?.tags?.join(', ') || '',
+    tags: initialData?.tags || [],
     location: initialData?.location || '办公室',
     weather: initialData?.weather || '晴朗',
     socialContext: initialData?.socialContext || '独自一人',
@@ -1532,8 +1497,8 @@ const EmotionForm: React.FC<EmotionFormProps> = ({ initialData, onSubmit, onCanc
       physicalSymptoms: formData.physicalSymptoms,
       behavioralChanges: formData.behavioralChanges,
       copingStrategies: formData.copingStrategies,
-      tags: formData.tags.split(',').map(t => t.trim()).filter(Boolean),
-      location: formData.location,
+    tags: Array.isArray(formData.tags) ? formData.tags : formData.tags.split(',').map(t => t.trim()).filter(Boolean),
+    location: formData.location,
       weather: formData.weather,
       socialContext: formData.socialContext,
       physicalState: formData.physicalState,
@@ -1726,15 +1691,15 @@ const EmotionForm: React.FC<EmotionFormProps> = ({ initialData, onSubmit, onCanc
           </div>
 
           <div className="form-group">
-            <label className="form-label">标签</label>
-            <input
-              type="text"
-              value={formData.tags}
-              onChange={(e) => setFormData(prev => ({ ...prev, tags: e.target.value }))}
-              placeholder="用逗号分隔多个标签，如：工作，家庭，健康"
-              className="form-input"
-            />
-          </div>
+          <label className="form-label">标签</label>
+          <input
+            type="text"
+            value={Array.isArray(formData.tags) ? formData.tags.join(',') : formData.tags}
+            onChange={(e) => setFormData(prev => ({ ...prev, tags: e.target.value }))}
+            placeholder="用逗号分隔多个标签，如：工作，家庭，健康"
+            className="form-input"
+          />
+        </div>
         </div>
 
         <div className="form-actions">

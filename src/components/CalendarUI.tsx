@@ -93,7 +93,9 @@ export const CalendarUI: React.FC = () => {
         endDate.setDate(endDate.getDate() + (6 - dayOfWeek));
         break;
       case 'day':
-        // 单日视图
+        // 单日视图 - 设置为当天0点到23:59:59
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
         break;
     }
 
@@ -244,70 +246,73 @@ export const CalendarUI: React.FC = () => {
         </div>
       )}
 
-      {/* 日历主体 */}
-      <div className="calendar-body">
-        <CalendarView
-          view={view.type}
-          date={selectedDate}
-          onDateClick={handleDateClick}
-          events={getEventsForDateRange(getDateRange.startDate, getDateRange.endDate)}
-          tasks={getTasksForDateRange(getDateRange.startDate, getDateRange.endDate)}
-          filter={filter}
-        />
-      </div>
-
-      {/* 侧边栏摘要 */}
-      <div className="calendar-sidebar">
-        <div className="sidebar-section">
-          <h3>今日概览</h3>
-          <div className="overview-stats">
-            <div className="stat-item">
-              <Calendar className="w-4 h-4" />
-              <span>{currentEvents.length} 个事件</span>
-            </div>
-            <div className="stat-item">
-              <Clock className="w-4 h-4" />
-              <span>{currentTasks.length} 个任务</span>
-            </div>
-          </div>
+      {/* 日历内容区 */}
+      <div className="calendar-content">
+        {/* 日历主体 */}
+        <div className="calendar-body">
+          <CalendarView
+            view={view.type}
+            date={selectedDate}
+            onDateClick={handleDateClick}
+            events={getEventsForDateRange(getDateRange.startDate, getDateRange.endDate)}
+            tasks={getTasksForDateRange(getDateRange.startDate, getDateRange.endDate)}
+            filter={filter}
+          />
         </div>
 
-        {currentEvents.length > 0 && (
+        {/* 侧边栏摘要 */}
+        <div className="calendar-sidebar">
           <div className="sidebar-section">
-            <h3>今日事件</h3>
-            <div className="item-list">
-              {currentEvents.map(event => (
-                <div key={event.id} className="item-card event-card">
-                  <div className="item-time">
-                    {event.allDay ? '全天' : `${new Date(event.startDate).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`}
-                  </div>
-                  <div className="item-title">{event.title}</div>
-                  <div className="item-category">{event.category}</div>
-                </div>
-              ))}
+            <h3>今日概览</h3>
+            <div className="overview-stats">
+              <div className="stat-item">
+                <Calendar className="w-4 h-4" />
+                <span>{currentEvents.length} 个事件</span>
+              </div>
+              <div className="stat-item">
+                <Clock className="w-4 h-4" />
+                <span>{currentTasks.length} 个任务</span>
+              </div>
             </div>
           </div>
-        )}
 
-        {currentTasks.length > 0 && (
-          <div className="sidebar-section">
-            <h3>今日任务</h3>
-            <div className="item-list">
-              {currentTasks.map(task => (
-                <div key={task.id} className={`item-card task-card priority-${task.priority}`}>
-                  <div className="item-title">{task.title}</div>
-                  <div className="item-category">{task.category}</div>
-                  <div className="item-priority">
-                    {task.priority === 'urgent' && '紧急'}
-                    {task.priority === 'high' && '高'}
-                    {task.priority === 'medium' && '中'}
-                    {task.priority === 'low' && '低'}
+          {currentEvents.length > 0 && (
+            <div className="sidebar-section">
+              <h3>今日事件</h3>
+              <div className="item-list">
+                {currentEvents.map(event => (
+                  <div key={event.id} className="item-card event-card">
+                    <div className="item-time">
+                      {event.allDay ? '全天' : `${new Date(event.startDate).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`}
+                    </div>
+                    <div className="item-title">{event.title}</div>
+                    <div className="item-category">{event.category}</div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+
+          {currentTasks.length > 0 && (
+            <div className="sidebar-section">
+              <h3>今日任务</h3>
+              <div className="item-list">
+                {currentTasks.map(task => (
+                  <div key={task.id} className={`item-card task-card priority-${task.priority}`}>
+                    <div className="item-title">{task.title}</div>
+                    <div className="item-category">{task.category}</div>
+                    <div className="item-priority">
+                      {task.priority === 'urgent' && '紧急'}
+                      {task.priority === 'high' && '高'}
+                      {task.priority === 'medium' && '中'}
+                      {task.priority === 'low' && '低'}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* 模态框 */}

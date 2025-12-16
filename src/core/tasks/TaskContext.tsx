@@ -1,30 +1,10 @@
 import { createContext, useContext, useReducer, ReactNode, useEffect, useState, useMemo } from 'react';
+import { UnifiedDataService } from '../unified/UnifiedDataService';
+import { Task as UnifiedTask, DataChangeEvent, EventListener } from '../unified/UnifiedDataModel';
+import { eventBus } from '../../core/EventBus';
 
-interface Task {
-  id: string;
-  title: string;
-  description: string;
-  priority: 'low' | 'medium' | 'high' | 'urgent';
-  status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
-  category: string;
-  dueDate: string | null;
-  estimatedTime: number; // 分钟
-  actualTime: number; // 分钟
-  tags: string[];
-  reminders: string[];
-  repeat: string | null;
-  subtasks: Task[];
-  createdAt: string;
-  updatedAt: string;
-  completedAt: string | null;
-  userId: string;
-  projectId: string | null;
-  // 新增字段：支持大节点和小节点的层级结构
-  parentId: string | null; // 父节点ID，null表示顶级节点
-  isExpanded: boolean; // 是否展开（用于大节点）
-  level: number; // 节点层级，0表示顶级节点
-  progress: number; // 节点进度，0-100，由子节点完成情况计算
-}
+// 复用统一数据模型中的Task类型
+interface Task extends UnifiedTask {}
 
 interface TaskStats {
   total: number;
@@ -64,7 +44,8 @@ type TaskAction =
   | { type: 'SET_FILTER'; payload: Partial<TaskState['filter']> }
   | { type: 'SET_SORT'; payload: { sortBy: TaskState['sortBy']; sortOrder: TaskState['sortOrder'] } }
   | { type: 'SET_VIEW_MODE'; payload: TaskState['viewMode'] }
-  | { type: 'SET_LOADING'; payload: boolean };
+  | { type: 'SET_LOADING'; payload: boolean }
+  | { type: 'RESET_STATE' };
 
 const initialState: TaskState = {
   tasks: [],
@@ -96,6 +77,11 @@ function taskReducer(state: TaskState, action: TaskAction): TaskState {
       };
     
     case 'ADD_TASK':
+      // 检查任务是否已存在，避免重复添加
+      const taskExists = state.tasks.some(task => task.id === action.payload.id);
+      if (taskExists) {
+        return { ...state, loading: false };
+      }
       return { 
         ...state, 
         tasks: [...state.tasks, action.payload],
@@ -143,42 +129,72 @@ function taskReducer(state: TaskState, action: TaskAction): TaskState {
     case 'SET_LOADING':
       return { ...state, loading: action.payload };
     
+    case 'RESET_STATE':
+      return initialState;
+    
     default:
       return state;
   }
 }
 
 // 计算任务统计数据的函数
-const calculateStats = (tasks: Task[]): TaskStats => {
-  // 获取所有顶级任务（没有父节点的任务）
-  const topLevelTasks = tasks.filter(task => !task.parentId);
-  const total = topLevelTasks.length;
-  const completed = topLevelTasks.filter(task => task.status === 'completed').length;
-  const pending = topLevelTasks.filter(task => task.status === 'pending').length;
-  const inProgress = topLevelTasks.filter(task => task.status === 'in_progress').length;
+  const calculateStats = (tasks: Task[]): TaskStats => {
+    // 统计所有任务，包括子任务
+    const total = tasks.length;
+    const completed = tasks.filter(task => task.status === 'completed').length;
+    const pending = tasks.filter(task => task.status === 'pending').length;
+    const inProgress = tasks.filter(task => task.status === 'in_progress').length;
+    
+    const now = new Date();
+    const overdue = tasks.filter(task => {
+      return task.dueDate && new Date(task.dueDate) < now && task.status !== 'completed';
+    }).length;
+    
+    const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
+    
+    const completedTasks = tasks.filter(task => task.status === 'completed');
+    const averageCompletionTime = completedTasks.length > 0
+      ? Math.round(completedTasks.reduce((sum, task) => sum + task.actualTime, 0) / completedTasks.length)
+      : 0;
+    
+    return {
+      total,
+      completed,
+      pending,
+      inProgress,
+      overdue,
+      completionRate,
+      averageCompletionTime
+    };
+  }
   
-  const now = new Date();
-  const overdue = topLevelTasks.filter(task => {
-    return task.dueDate && new Date(task.dueDate) < now && task.status !== 'completed';
-  }).length;
-  
-  const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
-  
-  const completedTasks = topLevelTasks.filter(task => task.status === 'completed');
-  const averageCompletionTime = completedTasks.length > 0
-    ? Math.round(completedTasks.reduce((sum, task) => sum + task.actualTime, 0) / completedTasks.length)
-    : 0;
-  
-  return {
-    total,
-    completed,
-    pending,
-    inProgress,
-    overdue,
-    completionRate,
-    averageCompletionTime
-  };
-};
+  // 获取今日任务的函数
+  const getTodayTasks = (tasks?: Task[]): Task[] => {
+    // 该函数在TaskProvider组件中定义，state变量不在作用域内
+    // 所以我们只处理传入的tasks参数，不使用state.tasks
+    if (!tasks) return [];
+    
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
+    
+    // 找出今天的任务：有dueDate且dueDate在今天范围内，或者明确标记为今天的任务
+    return tasks.filter(task => {
+      // 检查是否有isToday标记
+      if (task.isToday) {
+        return true;
+      }
+      
+      // 检查dueDate是否在今天
+      if (task.dueDate) {
+        const dueDate = new Date(task.dueDate);
+        return dueDate >= today && dueDate < tomorrow;
+      }
+      
+      // 不再将所有进行中的任务标记为今日任务
+      return false;
+    });
+  }
 
 interface TaskContextType {
   state: TaskState;
@@ -195,6 +211,7 @@ interface TaskContextType {
   viewMode: TaskState['viewMode'];
   stats: TaskStats;
   formData: Partial<Task>;
+  todayTasks: Task[];
   setSelectedTask: (task: Task | null) => void;
   setIsCreating: (creating: boolean) => void;
   setIsEditing: (editing: boolean) => void;
@@ -213,6 +230,7 @@ interface TaskContextType {
   exportTasks: () => void;
   importTasks: (event: React.ChangeEvent<HTMLInputElement>) => void;
   resetFilters: () => void;
+  resetState: () => void;
   applyFilters: () => void;
   sortTasks: () => void;
   // 新增方法：节点操作
@@ -220,6 +238,10 @@ interface TaskContextType {
   addChildNode: (parentId: string, childData: Partial<Task>) => void;
   getChildTasks: (parentId: string) => Task[];
   buildTreeStructure: () => Task[];
+  // 新增方法：今日任务
+  getTodayTasks: (tasks?: Task[]) => Task[];
+  toggleTodayTask: (id: string) => void;
+  markAsTodayTask: (id: string) => void;
 }
 
 const TaskContext = createContext<TaskContextType | undefined>(undefined);
@@ -252,40 +274,89 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     subtasks: []
   });
 
-  // 从本地存储加载任务数据
-  useEffect(() => {
-    const loadTasksFromStorage = () => {
-      try {
-        const savedTasks = localStorage.getItem('sop-tasks');
-        if (savedTasks) {
-          const tasks = JSON.parse(savedTasks);
-          dispatch({ type: 'SET_TASKS', payload: tasks });
-        } else {
-          // 如果没有保存的任务，初始化示例数据
-          initializeSampleTasks();
-        }
-      } catch (error) {
-        console.error('加载任务数据失败:', error);
-        initializeSampleTasks();
-      }
-    };
+  // 获取统一数据服务实例
+  const unifiedDataService = UnifiedDataService.getInstance();
 
-    loadTasksFromStorage();
+  // 从统一数据服务加载任务数据
+  const loadTasksFromService = async () => {
+    try {
+      // 初始化统一数据服务
+      await unifiedDataService.initialize();
+      
+      // 先注册数据变更监听器，确保能捕获到所有数据变更事件
+      unifiedDataService.registerListener('task-context', handleDataChange);
+      
+      // 从统一数据服务获取任务
+      const tasks = unifiedDataService.getTasks();
+      dispatch({ type: 'SET_TASKS', payload: tasks });
+    } catch (error) {
+      console.error('加载任务数据失败:', error);
+      dispatch({ type: 'SET_TASKS', payload: [] });
+    }
+  };
+
+  // 初始化加载数据
+  useEffect(() => {
+    loadTasksFromService();
+    
+    // 清理函数
+    return () => {
+      unifiedDataService.removeListener('task-context');
+    };
   }, []);
 
-  // 当任务发生变化时，保存到本地存储
+  // 监听账号切换事件
   useEffect(() => {
-    if (state.tasks.length > 0) {
-      try {
-        localStorage.setItem('sop-tasks', JSON.stringify(state.tasks));
-      } catch (error) {
-        console.error('保存任务数据失败:', error);
-      }
-    }
-  }, [state.tasks]);
+    // 处理用户登录事件
+    const handleUserLoggedIn = () => {
+      // 重新加载任务数据
+      loadTasksFromService();
+    };
 
-  // 计算统计数据
+    // 处理用户登出事件
+    const handleUserLoggedOut = () => {
+      // 重置状态
+      dispatch({ type: 'RESET_STATE' });
+    };
+
+    // 订阅事件
+    const unsubscribeLoggedIn = eventBus.on('userLoggedIn', handleUserLoggedIn);
+    const unsubscribeLoggedOut = eventBus.on('userLoggedOut', handleUserLoggedOut);
+
+    // 清理函数
+    return () => {
+      unsubscribeLoggedIn();
+      unsubscribeLoggedOut();
+    };
+  }, []);
+
+  // 处理统一数据服务的数据变更事件
+  const handleDataChange = (event: DataChangeEvent) => {
+    switch (event.type) {
+      case 'taskAdded':
+        dispatch({ type: 'ADD_TASK', payload: event.data });
+        break;
+      case 'taskUpdated':
+        dispatch({ type: 'UPDATE_TASK', payload: { id: event.data.id, updates: event.data } });
+        break;
+      case 'taskDeleted':
+        dispatch({ type: 'DELETE_TASK', payload: event.data.id });
+        break;
+      case 'dataSync':
+        // 重新加载所有任务
+        const tasks = unifiedDataService.getTasks();
+        dispatch({ type: 'SET_TASKS', payload: tasks });
+        break;
+      default:
+        break;
+    }
+  };
+
+  // 计算任务统计数据
   const stats = useMemo(() => calculateStats(state.tasks), [state.tasks]);
+
+  // 计算今日任务
+  const todayTasks = useMemo(() => getTodayTasks(state.tasks), [state.tasks]);
 
   // 应用过滤和排序
   const filteredTasks = useMemo(() => {
@@ -308,7 +379,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
       const term = state.filter.searchTerm.toLowerCase();
       result = result.filter(task => 
         task.title.toLowerCase().includes(term) || 
-        task.description.toLowerCase().includes(term)
+        task.description?.toLowerCase().includes(term)
       );
     }
     
@@ -398,7 +469,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         estimatedTime: 120,
         actualTime: 45,
         tags: ['重要', '项目'],
-        reminders: ['2024-01-15T09:00:00Z'],
+        reminders: [{ id: '1', minutes: 15, enabled: true }],
         repeat: null,
         subtasks: [],
         createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
@@ -410,7 +481,9 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         parentId: null,
         isExpanded: true,
         level: 0,
-        progress: 50
+        progress: 50,
+        pomodoros: 0,
+        isCalendarEvent: false
       },
       {
         id: '1-1',
@@ -435,7 +508,9 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         parentId: '1',
         isExpanded: true,
         level: 1,
-        progress: 100
+        progress: 100,
+        pomodoros: 0,
+        isCalendarEvent: false
       },
       {
         id: '1-2',
@@ -460,7 +535,9 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         parentId: '1',
         isExpanded: true,
         level: 1,
-        progress: 33
+        progress: 33,
+        pomodoros: 0,
+        isCalendarEvent: false
       },
       {
         id: '2',
@@ -473,7 +550,7 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         estimatedTime: 60,
         actualTime: 0,
         tags: ['团队', '会议'],
-        reminders: ['2024-01-14T08:30:00Z'],
+        reminders: [{ id: '2', minutes: 30, enabled: true }],
         repeat: 'weekly',
         subtasks: [],
         createdAt: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
@@ -485,7 +562,9 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         parentId: null,
         isExpanded: true,
         level: 0,
-        progress: 0
+        progress: 0,
+        pomodoros: 0,
+        isCalendarEvent: false
       },
       {
         id: '3',
@@ -510,17 +589,22 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
         parentId: null,
         isExpanded: true,
         level: 0,
-        progress: 0
+        progress: 0,
+        pomodoros: 0,
+        isCalendarEvent: false
       }
     ];
     
-    dispatch({ type: 'SET_TASKS', payload: sampleTasks });
+    // 使用统一数据服务保存示例任务
+    // 任务会通过taskAdded事件自动添加到状态中，不需要直接调用SET_TASKS
+    sampleTasks.forEach(task => {
+      unifiedDataService.createTask(task);
+    });
   };
 
   // 便捷方法
   const createTask = (taskData: Partial<Task>) => {
-    const newTask: Task = {
-      id: Date.now().toString(),
+    const newTask = unifiedDataService.createTask({
       title: taskData.title || '',
       description: taskData.description || '',
       priority: taskData.priority || 'medium',
@@ -529,28 +613,24 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
       dueDate: taskData.dueDate || null,
       estimatedTime: taskData.estimatedTime || 30,
       actualTime: 0,
+      completedAt: null,
       tags: taskData.tags || [],
       reminders: taskData.reminders || [],
       repeat: taskData.repeat || null,
       subtasks: taskData.subtasks || [],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      completedAt: null,
       userId: 'user1',
       projectId: taskData.projectId || null,
-      // 新增字段的默认值
       parentId: taskData.parentId || null,
       isExpanded: taskData.isExpanded !== undefined ? taskData.isExpanded : true,
       level: taskData.level !== undefined ? taskData.level : 0,
-      progress: taskData.progress !== undefined ? taskData.progress : 0
-    };
-    
-    dispatch({ type: 'ADD_TASK', payload: newTask });
+      progress: taskData.progress !== undefined ? taskData.progress : 0,
+      pomodoros: 0,
+      isCalendarEvent: false
+    });
     
     // 如果有父节点，更新父节点的进度
     if (newTask.parentId) {
-      const updatedTasks = updateParentProgress(newTask.parentId, [...state.tasks, newTask]);
-      dispatch({ type: 'SET_TASKS', payload: updatedTasks });
+      updateParentProgress(newTask.parentId);
     }
   };
 
@@ -573,37 +653,19 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
       updates.progress = progress;
     }
     
-    dispatch({ type: 'UPDATE_TASK', payload: { id, updates } });
+    // 使用统一数据服务更新任务
+    unifiedDataService.updateTask(id, updates);
     
     // 如果当前任务有父节点，更新父节点的进度
     const task = state.tasks.find(t => t.id === id);
     if (task && task.parentId) {
-      const updatedTasks = updateParentProgress(task.parentId, state.tasks.map(t => 
-        t.id === id ? { ...t, ...updates } : t
-      ));
-      dispatch({ type: 'SET_TASKS', payload: updatedTasks });
+      updateParentProgress(task.parentId);
     }
   };
 
   const deleteTask = (id: string) => {
-    // 获取要删除的任务
-    const taskToDelete = state.tasks.find(t => t.id === id);
-    if (!taskToDelete) return;
-    
-    // 获取所有子任务
-    const childTasks = state.tasks.filter(t => t.parentId === id);
-    
-    // 删除任务及其所有子任务
-    const tasksToDelete = [id, ...childTasks.map(t => t.id)];
-    const updatedTasks = state.tasks.filter(t => !tasksToDelete.includes(t.id));
-    
-    dispatch({ type: 'SET_TASKS', payload: updatedTasks });
-    
-    // 如果删除的任务有父节点，更新父节点的进度
-    if (taskToDelete.parentId) {
-      const finalTasks = updateParentProgress(taskToDelete.parentId, updatedTasks);
-      dispatch({ type: 'SET_TASKS', payload: finalTasks });
-    }
+    // 使用统一数据服务删除任务
+    unifiedDataService.deleteTask(id);
   };
 
   const toggleTaskStatus = (id: string) => {
@@ -633,38 +695,53 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     const task = state.tasks.find(t => t.id === taskId);
     if (!task) return;
     
-    const newSubtask: Task = {
+    // 创建新子任务
+    const newSubtask = unifiedDataService.createTask({
       ...subtaskData,
-      id: Date.now().toString(),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    };
+      parentId: taskId,
+      level: task.level + 1,
+      progress: 0,
+      pomodoros: 0,
+      userId: 'user1',
+      projectId: null,
+      isCalendarEvent: false
+    });
     
-    updateTask(taskId, { subtasks: [...task.subtasks, newSubtask] });
+    // 更新父任务的子任务列表
+    const updatedSubtasks = [...(task.subtasks || []), newSubtask];
+    unifiedDataService.updateTask(taskId, { subtasks: updatedSubtasks });
   };
 
   const updateSubtask = (taskId: string, subtaskId: string, updates: Partial<Task>) => {
     const task = state.tasks.find(t => t.id === taskId);
     if (!task) return;
     
+    // 直接更新子任务
+    unifiedDataService.updateTask(subtaskId, updates);
+    
+    // 更新父任务的子任务列表
     const updatedSubtasks = task.subtasks.map(subtask =>
       subtask.id === subtaskId ? { ...subtask, ...updates, updatedAt: new Date().toISOString() } : subtask
     );
-    
-    updateTask(taskId, { subtasks: updatedSubtasks });
+    unifiedDataService.updateTask(taskId, { subtasks: updatedSubtasks });
   };
 
   const deleteSubtask = (taskId: string, subtaskId: string) => {
-    const task = state.tasks.find(t => t.id === taskId);
-    if (!task) return;
+    // 直接删除子任务
+    unifiedDataService.deleteTask(subtaskId);
     
-    const updatedSubtasks = task.subtasks.filter(subtask => subtask.id !== subtaskId);
-    updateTask(taskId, { subtasks: updatedSubtasks });
+    // 更新父任务的子任务列表
+    const task = state.tasks.find(t => t.id === taskId);
+    if (task) {
+      const updatedSubtasks = task.subtasks.filter(subtask => subtask.id !== subtaskId);
+      unifiedDataService.updateTask(taskId, { subtasks: updatedSubtasks });
+    }
   };
 
   const exportTasks = () => {
     try {
-      const dataStr = JSON.stringify(state.tasks, null, 2);
+      const tasks = unifiedDataService.getTasks();
+      const dataStr = JSON.stringify(tasks, null, 2);
       const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
       const exportFileDefaultName = `tasks-${new Date().toISOString().split('T')[0]}.json`;
       
@@ -686,6 +763,18 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
       reader.onload = (e) => {
         try {
           const importedTasks = JSON.parse(e.target?.result as string);
+          // 清除现有任务
+          const existingTasks = unifiedDataService.getTasks();
+          existingTasks.forEach(task => {
+            unifiedDataService.deleteTask(task.id);
+          });
+          
+          // 导入新任务
+          importedTasks.forEach((task: Task) => {
+            unifiedDataService.createTask(task);
+          });
+          
+          // 更新本地状态
           dispatch({ type: 'SET_TASKS', payload: importedTasks });
         } catch (error) {
           console.error('解析导入文件失败:', error);
@@ -728,13 +817,11 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     }
     
     // 创建子节点，设置父节点ID和层级
-    const childTaskData = {
+    createTask({
       ...childData,
       parentId,
       level: parentTask.level + 1
-    };
-    
-    createTask(childTaskData);
+    });
   };
   
   // 新增方法：获取任务的子节点
@@ -758,31 +845,69 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     
     return topLevelTasks.map(task => buildNodeTree(task));
   };
+  
+  // 新增方法：切换任务的今日标记
+  const toggleTodayTask = (id: string) => {
+    const task = state.tasks.find(t => t.id === id);
+    if (!task) return;
+    
+    updateTask(id, { isToday: !task.isToday });
+  };
+  
+  // 新增方法：将任务标记为今日任务
+  const markAsTodayTask = (id: string) => {
+    updateTask(id, { isToday: true });
+  };
+
+  // 实现重置状态方法
+  const resetState = () => {
+    // 清空统一数据服务中的所有任务数据
+    const existingTasks = unifiedDataService.getTasks();
+    existingTasks.forEach(task => {
+      unifiedDataService.deleteTask(task.id);
+    });
+    
+    dispatch({ type: 'RESET_STATE' });
+    setIsCreating(false);
+    setIsEditing(false);
+    setFormData({
+      title: '',
+      description: '',
+      priority: 'medium',
+      status: 'pending',
+      category: 'general',
+      dueDate: null,
+      estimatedTime: 30,
+      tags: [],
+      subtasks: []
+    });
+  };
 
   const value: TaskContextType = {
-    state,
-    dispatch,
-    // 直接提供状态值
-    tasks: state.tasks,
-    filteredTasks,
-    selectedTask: state.selectedTask,
-    isCreating,
-    isEditing,
-    filter: state.filter,
-    sortBy: state.sortBy,
-    sortOrder: state.sortOrder,
-    viewMode: state.viewMode,
-    stats,
-    formData,
-    // 提供设置方法
-    setSelectedTask: (task) => dispatch({ type: 'SET_SELECTED_TASK', payload: task }),
-    setIsCreating,
-    setIsEditing,
-    setFilter: (filter) => dispatch({ type: 'SET_FILTER', payload: filter }),
-    setSortBy: (sortBy) => dispatch({ type: 'SET_SORT', payload: { sortBy, sortOrder: state.sortOrder } }),
-    setSortOrder: (sortOrder) => dispatch({ type: 'SET_SORT', payload: { sortBy: state.sortBy, sortOrder } }),
-    setViewMode: (viewMode) => dispatch({ type: 'SET_VIEW_MODE', payload: viewMode }),
-    setFormData,
+  state,
+  dispatch,
+  // 直接提供状态值
+  tasks: state.tasks,
+  filteredTasks,
+  selectedTask: state.selectedTask,
+  isCreating,
+  isEditing,
+  filter: state.filter,
+  sortBy: state.sortBy,
+  sortOrder: state.sortOrder,
+  viewMode: state.viewMode,
+  stats,
+  formData,
+  todayTasks,
+  // 提供设置方法
+  setSelectedTask: (task) => dispatch({ type: 'SET_SELECTED_TASK', payload: task }),
+  setIsCreating,
+  setIsEditing,
+  setFilter: (filter) => dispatch({ type: 'SET_FILTER', payload: filter }),
+  setSortBy: (sortBy) => dispatch({ type: 'SET_SORT', payload: { sortBy, sortOrder: state.sortOrder } }),
+  setSortOrder: (sortOrder) => dispatch({ type: 'SET_SORT', payload: { sortBy: state.sortBy, sortOrder } }),
+  setViewMode: (viewMode) => dispatch({ type: 'SET_VIEW_MODE', payload: viewMode }),
+  setFormData,
     // 提供操作方法
     createTask,
     updateTask,
@@ -794,22 +919,28 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
     exportTasks,
     importTasks,
     resetFilters,
+    resetState,
     applyFilters,
     sortTasks,
     // 新增方法：节点操作
     toggleNodeExpansion,
     addChildNode,
     getChildTasks,
-    buildTreeStructure
+    buildTreeStructure,
+    // 新增方法：今日任务
+    getTodayTasks,
+    toggleTodayTask,
+    markAsTodayTask
   };
 
-  return <TaskContext.Provider value={value}>{children}</TaskContext.Provider>;
-};
-
   // 计算父节点进度的函数
-  const calculateParentProgress = (parentTask: Task, allTasks: Task[]): number => {
+  const calculateParentProgress = (parentTaskId: string, allTasks: Task[]): number => {
+    // 获取父任务
+    const parentTask = allTasks.find(t => t.id === parentTaskId);
+    if (!parentTask) return 0;
+    
     // 获取所有直接子任务
-    const childTasks = allTasks.filter(task => task.parentId === parentTask.id);
+    const childTasks = allTasks.filter(task => task.parentId === parentTaskId);
     
     if (childTasks.length === 0) {
       // 如果没有子任务，进度基于自身状态
@@ -823,69 +954,22 @@ export const TaskProvider: React.FC<TaskProviderProps> = ({ children }) => {
   };
   
   // 递归更新所有父节点的进度
-  const updateParentProgress = (taskId: string, allTasks: Task[]): Task[] => {
-    const task = allTasks.find(t => t.id === taskId);
-    if (!task) return allTasks;
+  const updateParentProgress = (taskId: string): void => {
+    const task = state.tasks.find(t => t.id === taskId);
+    if (!task) return;
     
-    // 更新当前任务的进度
-    const updatedTasks = allTasks.map(t => 
-      t.id === taskId ? { ...t, progress: calculateParentProgress(t, allTasks) } : t
-    );
+    // 获取当前所有任务
+    const allTasks = unifiedDataService.getTasks();
+    
+    // 计算并更新当前任务的进度
+    const newProgress = calculateParentProgress(taskId, allTasks);
+    unifiedDataService.updateTask(taskId, { progress: newProgress });
     
     // 如果当前任务有父节点，递归更新父节点
     if (task.parentId) {
-      return updateParentProgress(task.parentId, updatedTasks);
+      updateParentProgress(task.parentId);
     }
-    
-    return updatedTasks;
   };
 
-  // 新增方法：切换节点的展开/折叠状态
-  const toggleNodeExpansion = (id: string) => {
-    const task = state.tasks.find(t => t.id === id);
-    if (!task) return;
-    
-    updateTask(id, { isExpanded: !task.isExpanded });
-  };
-  
-  // 新增方法：添加子节点
-  const addChildNode = (parentId: string, childData: Partial<Task>) => {
-    const parentTask = state.tasks.find(t => t.id === parentId);
-    if (!parentTask) return;
-    
-    // 确保父节点是展开状态
-    if (!parentTask.isExpanded) {
-      updateTask(parentId, { isExpanded: true });
-    }
-    
-    // 创建子节点，设置父节点ID和层级
-    const childTaskData = {
-      ...childData,
-      parentId,
-      level: parentTask.level + 1
-    };
-    
-    createTask(childTaskData);
-  };
-  
-  // 新增方法：获取任务的子节点
-  const getChildTasks = (parentId: string): Task[] => {
-    return state.tasks.filter(task => task.parentId === parentId);
-  };
-  
-  // 新增方法：构建树形结构数据
-  const buildTreeStructure = (): Task[] => {
-    // 获取所有顶级任务
-    const topLevelTasks = state.tasks.filter(task => !task.parentId);
-    
-    // 递归构建树形结构
-    const buildNodeTree = (task: Task): Task => {
-      const children = getChildTasks(task.id);
-      return {
-        ...task,
-        subtasks: children.map(child => buildNodeTree(child))
-      };
-    };
-    
-    return topLevelTasks.map(task => buildNodeTree(task));
-  };
+  return <TaskContext.Provider value={value}>{children}</TaskContext.Provider>;
+};

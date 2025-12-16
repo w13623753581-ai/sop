@@ -33,6 +33,20 @@ interface Contact {
   }[];
 }
 
+interface Gift {
+  id: string;
+  name: string;
+  amount: number;
+  date: number;
+  type: string;
+  contact: string;
+  occasion: string;
+  tags: string[];
+  notes: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 interface SocialGroup {
   id: string;
   name: string;
@@ -53,10 +67,31 @@ const SocialNetworkUI: React.FC = () => {
   const [networkPosition, setNetworkPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  
+  // 礼尚往来相关状态
+  const [gifts, setGifts] = useState<Gift[]>([]);
+  const [showGiftForm, setShowGiftForm] = useState(false);
+  const [editingGift, setEditingGift] = useState<Gift | null>(null);
+  const [activeTab, setActiveTab] = useState<'contacts' | 'gifts'>('contacts');
+  
+  // 加载状态
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    loadContacts();
-    loadGroups();
+    const loadAllData = async () => {
+      setIsLoading(true);
+      try {
+        await loadContacts();
+        await loadGroups();
+        await loadGifts();
+      } catch (error) {
+        console.error('加载数据失败:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
+    loadAllData();
   }, []);
 
   // 监听来自 PageAIAssistant 的自定义事件
@@ -114,105 +149,7 @@ const SocialNetworkUI: React.FC = () => {
   const loadContacts = async () => {
     try {
       const savedContacts = await getData('socialContacts', []) as Contact[] || [];
-      
-      // 如果没有本地数据，初始化一些示例数据
-      if (savedContacts.length === 0) {
-        const initialContacts: Contact[] = [
-          {
-            id: '1',
-            name: '张三',
-            avatar: '👨',
-            relationship: '大学同学',
-            closeness: 4,
-            lastContact: Date.now() - 2 * 24 * 60 * 60 * 1000,
-            contactFrequency: 'weekly',
-            notes: '大学同学，关系很好，经常一起打球',
-            tags: ['大学', '运动', '朋友'],
-            socialMedia: {
-              wechat: 'zhangsan123',
-              phone: '13800138000'
-            },
-            importantDates: {
-              birthday: new Date('1995-03-15').getTime()
-            },
-            interactions: [
-              {
-                id: '1',
-                type: 'message',
-                date: Date.now() - 2 * 24 * 60 * 60 * 1000,
-                note: '聊了聊最近的工作情况',
-                sentiment: 'positive'
-              },
-              {
-                id: '2',
-                type: 'meeting',
-                date: Date.now() - 7 * 24 * 60 * 60 * 1000,
-                note: '一起打篮球',
-                sentiment: 'positive'
-              }
-            ]
-          },
-          {
-            id: '2',
-            name: '李四',
-            avatar: '👩',
-            relationship: '同事',
-            closeness: 3,
-            lastContact: Date.now() - 1 * 24 * 60 * 60 * 1000,
-            contactFrequency: 'daily',
-            notes: '工作伙伴，合作项目很多',
-            tags: ['工作', '项目', '同事'],
-            socialMedia: {
-              wechat: 'lisi_work',
-              email: 'lisi@company.com'
-            },
-            importantDates: {
-              birthday: new Date('1992-07-22').getTime()
-            },
-            interactions: [
-              {
-                id: '3',
-                type: 'call',
-                date: Date.now() - 1 * 24 * 60 * 60 * 1000,
-                note: '讨论项目进度',
-                sentiment: 'neutral'
-              }
-            ]
-          },
-          {
-            id: '3',
-            name: '王五',
-            avatar: '👴',
-            relationship: '导师',
-            closeness: 5,
-            lastContact: Date.now() - 30 * 24 * 60 * 60 * 1000,
-            contactFrequency: 'monthly',
-            notes: '人生导师，给予很多指导和建议',
-            tags: ['导师', '人生指导', '长辈'],
-            socialMedia: {
-              wechat: 'wangwu_teacher'
-            },
-            importantDates: {
-              birthday: new Date('1965-11-08').getTime()
-            },
-            interactions: [
-              {
-                id: '4',
-                type: 'meeting',
-                date: Date.now() - 30 * 24 * 60 * 60 * 1000,
-                note: '请教职业发展问题',
-                sentiment: 'positive'
-              }
-            ]
-          }
-        ];
-        
-        // 保存初始数据到本地存储
-        await saveData('socialContacts', initialContacts);
-        setContacts(initialContacts);
-      } else {
-        setContacts(savedContacts);
-      }
+      setContacts(savedContacts);
     } catch (error) {
       console.error('加载联系人数据失败:', error);
       setContacts([]);
@@ -222,42 +159,71 @@ const SocialNetworkUI: React.FC = () => {
   const loadGroups = async () => {
     try {
       const savedGroups = await getData('socialGroups', []) as SocialGroup[] || [];
-      
-      // 如果没有本地数据，初始化一些示例数据
-      if (savedGroups.length === 0) {
-        const initialGroups: SocialGroup[] = [
-          {
-            id: '1',
-            name: '大学同学',
-            color: '#3b82f6',
-            contacts: ['1'],
-            description: '大学时期的同学和朋友'
-          },
-          {
-            id: '2',
-            name: '工作伙伴',
-            color: '#10b981',
-            contacts: ['2'],
-            description: '工作中的同事和合作伙伴'
-          },
-          {
-            id: '3',
-            name: '人生导师',
-            color: '#f59e0b',
-            contacts: ['3'],
-            description: '给予人生指导的导师和长辈'
-          }
-        ];
-        
-        // 保存初始数据到本地存储
-        await saveData('socialGroups', initialGroups);
-        setGroups(initialGroups);
-      } else {
-        setGroups(savedGroups);
-      }
+      setGroups(savedGroups);
     } catch (error) {
       console.error('加载分组数据失败:', error);
       setGroups([]);
+    }
+  };
+  
+  // 加载礼尚往来数据
+  const loadGifts = async () => {
+    try {
+      const savedGifts = await getData('gifts', []) as Gift[] || [];
+      setGifts(savedGifts);
+    } catch (error) {
+      console.error('加载礼尚往来数据失败:', error);
+      setGifts([]);
+    }
+  };
+  
+  // 生成UUID的辅助函数，兼容旧浏览器
+  const generateUUID = (): string => {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+      return crypto.randomUUID();
+    }
+    // 降级方案：使用时间戳和随机数生成UUID
+    return Date.now().toString(36) + Math.random().toString(36).substring(2, 10);
+  };
+
+  // 礼尚往来相关函数
+  const handleCreateGift = async (giftData: Omit<Gift, 'id'>) => {
+    const newGift: Gift = {
+      ...giftData,
+      id: generateUUID()
+    };
+    
+    try {
+      const updatedGifts = [...gifts, newGift];
+      await saveData('gifts', updatedGifts);
+      setGifts(updatedGifts);
+      setShowGiftForm(false);
+    } catch (error) {
+      console.error('创建礼尚往来记录失败:', error);
+    }
+  };
+  
+  const handleUpdateGift = async (updatedGift: Gift) => {
+    try {
+      const updatedGifts = gifts.map(gift => 
+        gift.id === updatedGift.id ? updatedGift : gift
+      );
+      await saveData('gifts', updatedGifts);
+      setGifts(updatedGifts);
+      setEditingGift(null);
+      setShowGiftForm(false);
+    } catch (error) {
+      console.error('更新礼尚往来记录失败:', error);
+    }
+  };
+  
+  const handleDeleteGift = async (id: string) => {
+    try {
+      const updatedGifts = gifts.filter(gift => gift.id !== id);
+      await saveData('gifts', updatedGifts);
+      setGifts(updatedGifts);
+    } catch (error) {
+      console.error('删除礼尚往来记录失败:', error);
     }
   };
 
@@ -662,110 +628,389 @@ const SocialNetworkUI: React.FC = () => {
     );
   };
 
+  // 礼尚往来表单组件
+  const GiftForm: React.FC<{ 
+    initialData?: Gift | null; 
+    onSubmit: (data: any) => void; 
+    onCancel: () => void;
+  }> = ({ initialData, onSubmit, onCancel }) => {
+    const [formData, setFormData] = useState({
+      name: initialData?.name || '',
+      amount: initialData?.amount || 0,
+      date: initialData?.date || Date.now(),
+      type: initialData?.type || '',
+      contact: initialData?.contact || '',
+      occasion: initialData?.occasion || '',
+      tags: initialData?.tags?.join(', ') || '',
+      notes: initialData?.notes || ''
+    });
+
+    const handleSubmit = (e: React.FormEvent) => {
+      e.preventDefault();
+      
+      const submissionData = {
+        ...formData,
+        tags: formData.tags.split(',').map(tag => tag.trim()).filter(Boolean),
+        createdAt: initialData?.createdAt || Date.now(),
+        updatedAt: Date.now()
+      };
+      
+      onSubmit(submissionData);
+    };
+
+    return (
+      <form onSubmit={handleSubmit} className="contact-form">
+        <div className="form-header">
+          <h3>{initialData ? '编辑礼尚往来' : '添加礼尚往来'}</h3>
+        </div>
+        
+        <div className="form-content">
+          <div className="form-group">
+            <label>礼物名称 *</label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+              required
+              className="form-input"
+            />
+          </div>
+          
+          <div className="form-row">
+            <div className="form-group">
+              <label>金额 *</label>
+              <input
+                type="number"
+                value={formData.amount}
+                onChange={(e) => setFormData(prev => ({ ...prev, amount: parseFloat(e.target.value) || 0 }))}
+                min="0"
+                step="0.01"
+                required
+                className="form-input"
+              />
+            </div>
+            
+            <div className="form-group">
+              <label>日期 *</label>
+              <input
+                type="date"
+                value={new Date(formData.date).toISOString().split('T')[0]}
+                onChange={(e) => setFormData(prev => ({ ...prev, date: new Date(e.target.value).getTime() }))}
+                required
+                className="form-input"
+              />
+            </div>
+          </div>
+          
+          <div className="form-row">
+            <div className="form-group">
+              <label>类型 *</label>
+              <input
+                type="text"
+                value={formData.type}
+                onChange={(e) => setFormData(prev => ({ ...prev, type: e.target.value }))}
+                required
+                className="form-input"
+              />
+            </div>
+            
+            <div className="form-group">
+              <label>对象 *</label>
+              <input
+                type="text"
+                value={formData.contact}
+                onChange={(e) => setFormData(prev => ({ ...prev, contact: e.target.value }))}
+                required
+                className="form-input"
+              />
+            </div>
+          </div>
+          
+          <div className="form-group">
+            <label>场合</label>
+            <input
+              type="text"
+              value={formData.occasion}
+              onChange={(e) => setFormData(prev => ({ ...prev, occasion: e.target.value }))}
+              className="form-input"
+            />
+          </div>
+          
+          <div className="form-group">
+            <label>标签</label>
+            <input
+              type="text"
+              value={formData.tags}
+              onChange={(e) => setFormData(prev => ({ ...prev, tags: e.target.value }))}
+              placeholder="用逗号分隔多个标签"
+              className="form-input"
+            />
+          </div>
+          
+          <div className="form-group">
+            <label>备注</label>
+            <textarea
+              value={formData.notes}
+              onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
+              placeholder="关于这次礼尚往来的备注信息"
+              rows={3}
+              className="form-textarea"
+            />
+          </div>
+        </div>
+        
+        <div className="form-actions">
+          <button type="button" onClick={onCancel} className="btn-secondary">
+            取消
+          </button>
+          <button type="submit" className="btn-primary">
+            {initialData ? '更新记录' : '添加记录'}
+          </button>
+        </div>
+      </form>
+    );
+  };
+
   return (
     <div className="social-network-container">
       <div className="social-header">
-        <h2>👥 社交网络</h2>
+        <h2>👥 社交关系管理</h2>
         <p>管理你的人际关系，维护重要的社交联系</p>
       </div>
-
-      <div className="social-controls">
-        <div className="view-mode-selector">
-          <button 
-            className={`mode-btn ${viewMode === 'list' ? 'active' : ''}`}
-            onClick={() => setViewMode('list')}
-          >
-            📋 列表视图
-          </button>
-          <button 
-            className={`mode-btn ${viewMode === 'network' ? 'active' : ''}`}
-            onClick={() => setViewMode('network')}
-          >🕸️ 网络视图</button>
-          <button 
-            className={`mode-btn ${viewMode === 'groups' ? 'active' : ''}`}
-            onClick={() => setViewMode('groups')}
-          >
-            📁 分组视图
-          </button>
+      
+      {isLoading ? (
+        <div className="loading-state">
+          <div className="loading-spinner"></div>
+          <p>正在加载社交数据...</p>
         </div>
-        
-        <div className="filter-controls">
-          <select 
-            value={selectedGroup}
-            onChange={(e) => setSelectedGroup(e.target.value)}
-            className="group-select"
-          >
-            <option value="all">所有分组</option>
-            {groups.map(group => (
-              <option key={group.id} value={group.id}>{group.name}</option>
-            ))}
-          </select>
-          
-          <input
-            type="text"
-            placeholder="搜索联系人..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="search-input"
-          />
-          
-          <button 
-            className="add-contact-btn"
-            onClick={() => setShowForm(true)}
-          >
-            ➕ 添加联系人
-          </button>
-        </div>
-      </div>
-
-      <div className="social-content">
-        {viewMode === 'list' && (
-          <div className="contacts-grid">
-            {filteredContacts.map(renderContactCard)}
+      ) : (
+        <>
+          {/* 主要功能标签页 */}
+          <div className="main-tabs">
+            <button 
+              className={`main-tab-btn ${activeTab === 'contacts' ? 'active' : ''}`}
+              onClick={() => setActiveTab('contacts')}
+            >
+              📋 联系人管理
+            </button>
+            <button 
+              className={`main-tab-btn ${activeTab === 'gifts' ? 'active' : ''}`}
+              onClick={() => setActiveTab('gifts')}
+            >
+              🎁 礼尚往来
+            </button>
           </div>
-        )}
-        
-        {viewMode === 'network' && renderNetworkView()}
-        
-        {viewMode === 'groups' && renderGroupsView()}
-      </div>
 
-      {filteredContacts.length === 0 && (
-        <div className="empty-state">
-          <div className="empty-icon">👥</div>
-          <h3>还没有联系人</h3>
-          <p>添加你的第一个联系人，开始管理你的社交网络吧！</p>
-        </div>
-      )}
+          {/* 联系人管理标签页内容 */}
+          {activeTab === 'contacts' && (
+            <>
+              <div className="social-controls">
+                <div className="view-mode-selector">
+                  <button 
+                    className={`mode-btn ${viewMode === 'list' ? 'active' : ''}`}
+                    onClick={() => setViewMode('list')}
+                  >
+                    📋 列表视图
+                  </button>
+                  <button 
+                    className={`mode-btn ${viewMode === 'network' ? 'active' : ''}`}
+                    onClick={() => setViewMode('network')}
+                  >🕸️ 网络视图</button>
+                  <button 
+                    className={`mode-btn ${viewMode === 'groups' ? 'active' : ''}`}
+                    onClick={() => setViewMode('groups')}
+                  >
+                    📁 分组视图
+                  </button>
+                </div>
+                
+                <div className="filter-controls">
+                  <select 
+                    value={selectedGroup}
+                    onChange={(e) => setSelectedGroup(e.target.value)}
+                    className="group-select"
+                  >
+                    <option value="all">所有分组</option>
+                    {groups.map(group => (
+                      <option key={group.id} value={group.id}>{group.name}</option>
+                    ))}
+                  </select>
+                  
+                  <input
+                    type="text"
+                    placeholder="搜索联系人..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="search-input"
+                  />
+                  
+                  <button 
+                    className="add-contact-btn"
+                    onClick={() => setShowForm(true)}
+                  >
+                    ➕ 添加联系人
+                  </button>
+                </div>
+              </div>
 
-      {/* 联系人详情模态框 */}
-      {selectedContact && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <ContactDetail 
-              contact={selectedContact}
-              onClose={() => setSelectedContact(null)}
-              onEdit={() => setEditingContact(selectedContact)}
-              onAddInteraction={(interaction) => handleAddInteraction(selectedContact.id, interaction)}
-            />
-          </div>
-        </div>
-      )}
+              <div className="social-content">
+                {viewMode === 'list' && (
+                  <div className="contacts-grid">
+                    {filteredContacts.map(renderContactCard)}
+                  </div>
+                )}
+                
+                {viewMode === 'network' && renderNetworkView()}
+                
+                {viewMode === 'groups' && renderGroupsView()}
+              </div>
+            </>
+          )}
 
-      {/* 联系人表单模态框 */}
-      {(showForm || editingContact) && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <ContactForm
-              initialData={editingContact}
-              onSubmit={editingContact ? handleUpdateContact : handleCreateContact}
-              onCancel={() => {
-                setShowForm(false);
-                setEditingContact(null);
-              }}
-            />
-          </div>
-        </div>
+          {/* 礼尚往来标签页内容 */}
+          {activeTab === 'gifts' && (
+            <div className="gifts-container">
+              <div className="gifts-header">
+                <h3>🎁 礼尚往来记录</h3>
+                <button 
+                  className="add-gift-btn"
+                  onClick={() => {
+                    setEditingGift(null);
+                    setShowGiftForm(true);
+                  }}
+                >
+                  ➕ 添加记录
+                </button>
+              </div>
+              
+              <div className="gifts-grid">
+                {gifts.map(gift => (
+                  <div key={gift.id} className="gift-card">
+                    <div className="gift-header">
+                      <div>
+                        <h4>{gift.name}</h4>
+                        <p className="gift-amount">¥{gift.amount.toLocaleString()}</p>
+                      </div>
+                      <span className="gift-type-badge">{gift.type}</span>
+                    </div>
+                    
+                    <div className="gift-details">
+                      <div className="detail-item">
+                        <span className="detail-label">日期:</span>
+                        <span className="detail-value">{new Date(gift.date).toLocaleDateString()}</span>
+                      </div>
+                      <div className="detail-item">
+                        <span className="detail-label">对象:</span>
+                        <span className="detail-value">{gift.contact}</span>
+                      </div>
+                      {gift.occasion && (
+                        <div className="detail-item">
+                          <span className="detail-label">场合:</span>
+                          <span className="detail-value">{gift.occasion}</span>
+                        </div>
+                      )}
+                      {gift.notes && (
+                        <div className="gift-notes">
+                          <p>{gift.notes}</p>
+                        </div>
+                      )}
+                      <div className="gift-tags">
+                        {gift.tags.map(tag => (
+                          <span key={tag} className="tag">{tag}</span>
+                        ))}
+                      </div>
+                    </div>
+                    
+                    <div className="gift-actions">
+                      <button 
+                        className="gift-btn edit" 
+                        onClick={() => {
+                          setEditingGift(gift);
+                          setShowGiftForm(true);
+                        }}
+                      >
+                        ✏️ 编辑
+                      </button>
+                      <button 
+                        className="gift-btn delete"
+                        onClick={async () => {
+                          const ok = window.confirm(`确认删除礼尚往来记录「${gift.name}」？`);
+                          if (ok) {
+                            await handleDeleteGift(gift.id);
+                          }
+                        }}
+                      >
+                        🗑️ 删除
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              
+              {gifts.length === 0 && (
+                <div className="empty-state">
+                  <div className="empty-icon">🎁</div>
+                  <h3>还没有礼尚往来记录</h3>
+                  <p>添加你的第一条礼尚往来记录，开始管理你的社交礼仪吧！</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'contacts' && filteredContacts.length === 0 && (
+            <div className="empty-state">
+              <div className="empty-icon">👥</div>
+              <h3>还没有联系人</h3>
+              <p>添加你的第一个联系人，开始管理你的社交网络吧！</p>
+            </div>
+          )}
+
+          {/* 联系人详情模态框 */}
+          {selectedContact && (
+            <div className="modal-overlay">
+              <div className="modal-content">
+                <ContactDetail 
+                  contact={selectedContact}
+                  onClose={() => setSelectedContact(null)}
+                  onEdit={() => setEditingContact(selectedContact)}
+                  onAddInteraction={(interaction) => handleAddInteraction(selectedContact.id, interaction)}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* 联系人表单模态框 */}
+          {(showForm || editingContact) && (
+            <div className="modal-overlay">
+              <div className="modal-content">
+                <ContactForm
+                  initialData={editingContact}
+                  onSubmit={editingContact ? handleUpdateContact : handleCreateContact}
+                  onCancel={() => {
+                    setShowForm(false);
+                    setEditingContact(null);
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* 礼尚往来表单模态框 */}
+          {showGiftForm && (
+            <div className="modal-overlay">
+              <div className="modal-content">
+                <GiftForm
+                  initialData={editingGift}
+                  onSubmit={editingGift ? handleUpdateGift : handleCreateGift}
+                  onCancel={() => {
+                    setShowGiftForm(false);
+                    setEditingGift(null);
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

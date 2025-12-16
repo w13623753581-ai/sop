@@ -1,4 +1,5 @@
 import { EventEmitter } from '../utils/EventEmitter.js';
+import { getLocalStorageItem, setLocalStorageItem } from '../services/storageService.js';
 
 export class BehaviorPredictor extends EventEmitter {
   constructor() {
@@ -31,7 +32,7 @@ export class BehaviorPredictor extends EventEmitter {
   }
 
   initializeFeatureExtractors() {
-    // 时间特征提取器
+    // 时间特征提取器 - 增强版
     this.featureExtractors.set('temporal', {
       extract: (behaviorData) => {
         const features = {};
@@ -47,11 +48,17 @@ export class BehaviorPredictor extends EventEmitter {
         features.avgInterval = this.calculateAvgInterval(timestamps);
         features.intervalVariance = this.calculateIntervalVariance(timestamps);
         
+        // 新增: 时间聚类特征
+        features.timeClusters = this.clusterTimePatterns(timestamps);
+        
+        // 新增: 周期性检测
+        features.periodicity = this.detectPeriodicity(behaviorData);
+        
         return features;
       }
     });
 
-    // 行为序列特征提取器
+    // 行为序列特征提取器 - 增强版
     this.featureExtractors.set('sequential', {
       extract: (behaviorData) => {
         const features = {};
@@ -66,11 +73,17 @@ export class BehaviorPredictor extends EventEmitter {
         features.repetitionRate = this.calculateRepetitionRate(actions);
         features.longestSequence = this.findLongestRepeatedSequence(actions);
         
+        // 新增: n-gram特征
+        features.ngramFeatures = this.extractNGramFeatures(actions, 3);
+        
+        // 新增: 序列复杂度
+        features.sequenceComplexity = this.calculateSequenceComplexity(actions);
+        
         return features;
       }
     });
 
-    // 上下文特征提取器
+    // 上下文特征提取器 - 增强版
     this.featureExtractors.set('contextual', {
       extract: (behaviorData) => {
         const features = {};
@@ -86,11 +99,17 @@ export class BehaviorPredictor extends EventEmitter {
         // 社交上下文
         features.socialInteraction = this.extractSocialPatterns(behaviorData);
         
+        // 新增: 上下文相似度
+        features.contextSimilarity = this.calculateContextSimilarity(behaviorData);
+        
+        // 新增: 环境特征
+        features.environmentalFactors = this.extractEnvironmentalFactors(behaviorData);
+        
         return features;
       }
     });
 
-    // 情感特征提取器
+    // 情感特征提取器 - 增强版
     this.featureExtractors.set('emotional', {
       extract: (behaviorData) => {
         const features = {};
@@ -104,11 +123,17 @@ export class BehaviorPredictor extends EventEmitter {
         features.emotionalTrend = this.extractEmotionalTrend(emotions);
         features.emotionalCycles = this.detectEmotionalCycles(emotions);
         
+        // 新增: 情感-行为关联
+        features.emotionBehaviorCorrelation = this.calculateEmotionBehaviorCorrelation(behaviorData);
+        
+        // 新增: 情感强度
+        features.emotionIntensity = this.calculateEmotionIntensity(behaviorData);
+        
         return features;
       }
     });
 
-    // 性能特征提取器
+    // 性能特征提取器 - 增强版
     this.featureExtractors.set('performance', {
       extract: (behaviorData) => {
         const features = {};
@@ -121,6 +146,26 @@ export class BehaviorPredictor extends EventEmitter {
         // 专注度特征
         features.focusDuration = this.calculateFocusDuration(behaviorData);
         features.interruptionRate = this.calculateInterruptionRate(behaviorData);
+        
+        // 新增: 效率趋势
+        features.efficiencyTrend = this.calculateEfficiencyTrend(behaviorData);
+        
+        // 新增: 任务复杂度关联
+        features.taskComplexityCorrelation = this.calculateTaskComplexityCorrelation(behaviorData);
+        
+        return features;
+      }
+    });
+    
+    // 新增: 异常检测特征提取器
+    this.featureExtractors.set('anomaly', {
+      extract: (behaviorData) => {
+        const features = {};
+        
+        // 异常检测特征
+        features.outlierScore = this.calculateOutlierScore(behaviorData);
+        features.patternDeviation = this.calculatePatternDeviation(behaviorData);
+        features.behaviorConsistency = this.calculateBehaviorConsistency(behaviorData);
         
         return features;
       }
@@ -153,10 +198,10 @@ export class BehaviorPredictor extends EventEmitter {
 
   async loadUserProfiles() {
     // 从存储加载用户配置
-    const storedProfiles = localStorage.getItem('behavior_predictor_profiles');
+    const storedProfiles = getLocalStorageItem('behavior_predictor_profiles');
     if (storedProfiles) {
       try {
-        const profiles = JSON.parse(storedProfiles);
+        const profiles = storedProfiles;
         for (const [userId, profile] of Object.entries(profiles)) {
           this.userProfiles.set(userId, profile);
         }
@@ -520,7 +565,248 @@ export class BehaviorPredictor extends EventEmitter {
       }
     }
     
+    // 新增：可解释性增强
+    prediction.explanation = this.generatePredictionExplanation(prediction, profile, context, userId);
+    
     return prediction;
+  }
+  
+  /**
+   * 生成预测解释 - 可解释性增强
+   */
+  generatePredictionExplanation(prediction, profile, context, userId) {
+    const explanation = {
+      factors: [],
+      reasoning: [],
+      confidence: prediction.confidence,
+      certainty: this.calculateCertainty(prediction),
+      actionableInsights: []
+    };
+    
+    // 1. 分析影响预测的关键因素
+    explanation.factors = this.analyzeKeyFactors(prediction, profile, context);
+    
+    // 2. 生成决策理由
+    explanation.reasoning = this.generateReasoning(prediction, explanation.factors);
+    
+    // 3. 提供可操作的见解
+    explanation.actionableInsights = this.generateActionableInsights(prediction, context, userId);
+    
+    // 4. 生成自然语言解释
+    explanation.naturalLanguage = this.generateNaturalLanguageExplanation(explanation);
+    
+    return explanation;
+  }
+  
+  /**
+   * 分析影响预测的关键因素
+   */
+  analyzeKeyFactors(prediction, profile, context) {
+    const factors = [];
+    
+    // 基于用户画像的因素
+    if (profile) {
+      factors.push({
+        name: 'activityLevel',
+        value: profile.totalBehaviors,
+        impact: profile.totalBehaviors > 1000 ? 'high' : profile.totalBehaviors > 100 ? 'medium' : 'low',
+        direction: 'positive'
+      });
+      
+      factors.push({
+        name: 'consistency',
+        value: this.calculateConsistency(profile),
+        impact: this.calculateConsistency(profile) > 0.7 ? 'high' : 'medium',
+        direction: 'positive'
+      });
+    }
+    
+    // 基于上下文的因素
+    if (context) {
+      factors.push({
+        name: 'timeOfDay',
+        value: new Date().getHours(),
+        impact: 'medium',
+        direction: 'neutral'
+      });
+      
+      if (context.busyLevel) {
+        factors.push({
+          name: 'busyLevel',
+          value: context.busyLevel,
+          impact: context.busyLevel === 'high' ? 'high' : 'medium',
+          direction: context.busyLevel === 'high' ? 'negative' : 'positive'
+        });
+      }
+    }
+    
+    // 基于预测本身的因素
+    factors.push({
+      name: 'rawProbability',
+      value: prediction.probability,
+      impact: 'high',
+      direction: 'positive'
+    });
+    
+    factors.push({
+      name: 'confidence',
+      value: prediction.confidence,
+      impact: 'high',
+      direction: 'positive'
+    });
+    
+    return factors;
+  }
+  
+  /**
+   * 生成决策理由
+   */
+  generateReasoning(prediction, factors) {
+    const reasoning = [];
+    
+    // 基于概率和置信度
+    if (prediction.probability > 0.7) {
+      reasoning.push({
+        type: 'probability',
+        strength: 'strong',
+        content: '根据历史行为模式，预测概率较高'
+      });
+    } else if (prediction.probability > 0.5) {
+      reasoning.push({
+        type: 'probability',
+        strength: 'moderate',
+        content: '根据历史行为模式，预测概率中等'
+      });
+    } else {
+      reasoning.push({
+        type: 'probability',
+        strength: 'weak',
+        content: '根据历史行为模式，预测概率较低'
+      });
+    }
+    
+    // 基于置信度
+    if (prediction.confidence > 0.8) {
+      reasoning.push({
+        type: 'confidence',
+        strength: 'strong',
+        content: '模型对这个预测有较高的置信度'
+      });
+    } else if (prediction.confidence > 0.6) {
+      reasoning.push({
+        type: 'confidence',
+        strength: 'moderate',
+        content: '模型对这个预测有中等的置信度'
+      });
+    } else {
+      reasoning.push({
+        type: 'confidence',
+        strength: 'weak',
+        content: '模型对这个预测的置信度较低'
+      });
+    }
+    
+    // 基于关键因素
+    const highImpactFactors = factors.filter(f => f.impact === 'high');
+    if (highImpactFactors.length > 0) {
+      reasoning.push({
+        type: 'key_factors',
+        strength: 'strong',
+        content: `以下关键因素影响了预测结果: ${highImpactFactors.map(f => f.name).join(', ')}`
+      });
+    }
+    
+    return reasoning;
+  }
+  
+  /**
+   * 生成可操作的见解
+   */
+  generateActionableInsights(prediction, context, userId) {
+    const insights = [];
+    
+    // 基于预测概率
+    if (prediction.probability > 0.7) {
+      insights.push({
+        type: 'recommendation',
+        priority: 'high',
+        content: '建议立即采取行动，根据您的行为模式，现在是合适的时机'
+      });
+    } else if (prediction.probability > 0.5) {
+      insights.push({
+        type: 'consideration',
+        priority: 'medium',
+        content: '可以考虑采取行动，根据您的行为模式，现在是比较合适的时机'
+      });
+    } else {
+      insights.push({
+        type: 'suggestion',
+        priority: 'low',
+        content: '建议稍后再考虑，根据您的行为模式，现在可能不是最佳时机'
+      });
+    }
+    
+    // 基于置信度
+    if (prediction.confidence < 0.6) {
+      insights.push({
+        type: 'confidence_warning',
+        priority: 'medium',
+        content: '模型对这个预测的置信度较低，建议结合其他因素考虑'
+      });
+    }
+    
+    // 基于上下文
+    if (context && context.busyLevel === 'high') {
+      insights.push({
+        type: 'context_consideration',
+        priority: 'high',
+        content: '检测到您当前比较忙碌，建议调整行动时间'
+      });
+    }
+    
+    return insights;
+  }
+  
+  /**
+   * 生成自然语言解释
+   */
+  generateNaturalLanguageExplanation(explanation) {
+    const { factors, reasoning, actionableInsights } = explanation;
+    
+    // 构建自然语言解释
+    let nlExplanation = '基于以下因素，我们做出了这个预测: ';
+    
+    // 添加关键因素
+    const highImpactFactors = factors.filter(f => f.impact === 'high');
+    if (highImpactFactors.length > 0) {
+      nlExplanation += `关键因素包括${highImpactFactors.map(f => f.name).join('、')}。 `;
+    }
+    
+    // 添加决策理由
+    const strongReasoning = reasoning.filter(r => r.strength === 'strong');
+    if (strongReasoning.length > 0) {
+      nlExplanation += `主要理由是${strongReasoning.map(r => r.content).join('和')}。 `;
+    }
+    
+    // 添加可操作见解
+    if (actionableInsights.length > 0) {
+      const highPriorityInsights = actionableInsights.filter(i => i.priority === 'high');
+      if (highPriorityInsights.length > 0) {
+        nlExplanation += `建议您${highPriorityInsights[0].content}。 `;
+      } else {
+        nlExplanation += `您可以考虑${actionableInsights[0].content}。 `;
+      }
+    }
+    
+    return nlExplanation;
+  }
+  
+  /**
+   * 计算预测确定性
+   */
+  calculateCertainty(prediction) {
+    // 基于概率和置信度计算确定性
+    return (prediction.probability + prediction.confidence) / 2;
   }
 
   adjustPredictionByProfile(prediction, profile) {
@@ -905,6 +1191,320 @@ export class BehaviorPredictor extends EventEmitter {
     
     return longest;
   }
+  
+  /**
+   * 聚类时间模式
+   */
+  clusterTimePatterns(timestamps) {
+    // 简单的时间聚类算法 - 将时间分为早晨、上午、下午、晚上
+    const clusters = {
+      morning: 0,
+      noon: 0,
+      afternoon: 0,
+      evening: 0,
+      night: 0
+    };
+    
+    timestamps.forEach(timestamp => {
+      const hour = timestamp.getHours();
+      if (hour >= 5 && hour < 12) {
+        clusters.morning++;
+      } else if (hour >= 12 && hour < 14) {
+        clusters.noon++;
+      } else if (hour >= 14 && hour < 18) {
+        clusters.afternoon++;
+      } else if (hour >= 18 && hour < 22) {
+        clusters.evening++;
+      } else {
+        clusters.night++;
+      }
+    });
+    
+    return clusters;
+  }
+  
+  /**
+   * 检测周期性
+   */
+  detectPeriodicity(behaviorData) {
+    // 检测行为的周期性模式
+    const hourlyPatterns = new Array(24).fill(0);
+    const dailyPatterns = new Array(7).fill(0);
+    
+    behaviorData.forEach(data => {
+      const date = new Date(data.timestamp);
+      hourlyPatterns[date.getHours()]++;
+      dailyPatterns[date.getDay()]++;
+    });
+    
+    // 计算周期性分数
+    const hourlyVariance = this.calculateVariance(hourlyPatterns);
+    const dailyVariance = this.calculateVariance(dailyPatterns);
+    
+    // 方差越小，周期性越强
+    return {
+      hourlyPeriodicity: 1 / (1 + hourlyVariance),
+      dailyPeriodicity: 1 / (1 + dailyVariance)
+    };
+  }
+  
+  /**
+   * 提取n-gram特征
+   */
+  extractNGramFeatures(actions, n) {
+    const ngrams = {};
+    
+    for (let i = 0; i <= actions.length - n; i++) {
+      const ngram = actions.slice(i, i + n).join('->');
+      ngrams[ngram] = (ngrams[ngram] || 0) + 1;
+    }
+    
+    return ngrams;
+  }
+  
+  /**
+   * 计算序列复杂度
+   */
+  calculateSequenceComplexity(actions) {
+    if (actions.length === 0) return 0;
+    
+    const uniqueActions = new Set(actions).size;
+    const totalActions = actions.length;
+    
+    // 复杂度 = 唯一动作数 / 总动作数
+    return uniqueActions / totalActions;
+  }
+  
+  /**
+   * 计算上下文相似度
+   */
+  calculateContextSimilarity(behaviorData) {
+    // 简单实现：计算上下文一致性
+    if (behaviorData.length < 2) return 1;
+    
+    let similarityScore = 0;
+    let contextKeys = new Set();
+    
+    // 收集所有上下文键
+    behaviorData.forEach(data => {
+      if (data.context) {
+        Object.keys(data.context).forEach(key => contextKeys.add(key));
+      }
+    });
+    
+    // 计算上下文一致性
+    contextKeys.forEach(key => {
+      const values = behaviorData
+        .filter(data => data.context && data.context[key])
+        .map(data => data.context[key]);
+      
+      const uniqueValues = new Set(values).size;
+      similarityScore += 1 / (1 + uniqueValues);
+    });
+    
+    return similarityScore / contextKeys.size;
+  }
+  
+  /**
+   * 提取环境因素
+   */
+  extractEnvironmentalFactors(behaviorData) {
+    const factors = {
+      deviceCount: 0,
+      locationCount: 0,
+      appCount: 0
+    };
+    
+    const devices = new Set();
+    const locations = new Set();
+    const apps = new Set();
+    
+    behaviorData.forEach(data => {
+      if (data.device) devices.add(data.device);
+      if (data.location) locations.add(data.location);
+      if (data.app) apps.add(data.app);
+    });
+    
+    factors.deviceCount = devices.size;
+    factors.locationCount = locations.size;
+    factors.appCount = apps.size;
+    
+    return factors;
+  }
+  
+  /**
+   * 计算情感-行为关联
+   */
+  calculateEmotionBehaviorCorrelation(behaviorData) {
+    // 计算情感与行为类型的关联
+    const emotionBehaviorMap = {};
+    
+    behaviorData.forEach(data => {
+      const emotion = data.emotion || 'neutral';
+      const action = data.action;
+      
+      if (!emotionBehaviorMap[emotion]) {
+        emotionBehaviorMap[emotion] = {};
+      }
+      
+      emotionBehaviorMap[emotion][action] = (emotionBehaviorMap[emotion][action] || 0) + 1;
+    });
+    
+    return emotionBehaviorMap;
+  }
+  
+  /**
+   * 计算情感强度
+   */
+  calculateEmotionIntensity(behaviorData) {
+    // 简单实现：计算情感变化幅度
+    const emotions = behaviorData
+      .filter(data => data.emotion)
+      .map(data => data.emotion);
+    
+    if (emotions.length < 2) return 0;
+    
+    let intensity = 0;
+    for (let i = 1; i < emotions.length; i++) {
+      if (emotions[i] !== emotions[i-1]) {
+        intensity++;
+      }
+    }
+    
+    return intensity / (emotions.length - 1);
+  }
+  
+  /**
+   * 计算效率趋势
+   */
+  calculateEfficiencyTrend(behaviorData) {
+    // 计算效率变化趋势
+    const taskBehaviors = behaviorData.filter(d => d.type === 'task');
+    if (taskBehaviors.length < 2) return 0;
+    
+    // 按时间排序
+    taskBehaviors.sort((a, b) => a.timestamp - b.timestamp);
+    
+    // 计算效率趋势
+    const firstHalf = taskBehaviors.slice(0, Math.floor(taskBehaviors.length / 2));
+    const secondHalf = taskBehaviors.slice(Math.floor(taskBehaviors.length / 2));
+    
+    const firstEfficiency = this.calculateTaskCompletionRate(firstHalf);
+    const secondEfficiency = this.calculateTaskCompletionRate(secondHalf);
+    
+    return secondEfficiency - firstEfficiency;
+  }
+  
+  /**
+   * 计算任务复杂度关联
+   */
+  calculateTaskComplexityCorrelation(behaviorData) {
+    // 计算任务复杂度与完成率的关联
+    const taskBehaviors = behaviorData.filter(d => d.type === 'task');
+    if (taskBehaviors.length < 2) return 0;
+    
+    let complexTasks = 0;
+    let simpleTasks = 0;
+    let complexCompleted = 0;
+    let simpleCompleted = 0;
+    
+    taskBehaviors.forEach(task => {
+      const isComplex = task.complexity === 'high' || task.duration > 3600000; // 1小时以上
+      if (isComplex) {
+        complexTasks++;
+        if (task.status === 'completed') {
+          complexCompleted++;
+        }
+      } else {
+        simpleTasks++;
+        if (task.status === 'completed') {
+          simpleCompleted++;
+        }
+      }
+    });
+    
+    const complexRate = complexTasks > 0 ? complexCompleted / complexTasks : 0;
+    const simpleRate = simpleTasks > 0 ? simpleCompleted / simpleTasks : 0;
+    
+    return complexRate - simpleRate;
+  }
+  
+  /**
+   * 计算异常分数
+   */
+  calculateOutlierScore(behaviorData) {
+    // 基于Z-score的异常检测
+    const durations = behaviorData
+      .filter(d => d.duration)
+      .map(d => d.duration);
+    
+    if (durations.length < 3) return 0;
+    
+    const mean = durations.reduce((sum, d) => sum + d, 0) / durations.length;
+    const stdDev = Math.sqrt(
+      durations.reduce((sum, d) => sum + Math.pow(d - mean, 2), 0) / durations.length
+    );
+    
+    // 计算平均Z-score
+    const zScores = durations.map(d => Math.abs((d - mean) / (stdDev || 1)));
+    const avgZScore = zScores.reduce((sum, z) => sum + z, 0) / zScores.length;
+    
+    return avgZScore;
+  }
+  
+  /**
+   * 计算模式偏差
+   */
+  calculatePatternDeviation(behaviorData) {
+    // 计算行为模式与历史模式的偏差
+    if (behaviorData.length < 2) return 0;
+    
+    // 简单实现：计算动作分布的熵
+    const actionCounts = {};
+    behaviorData.forEach(data => {
+      actionCounts[data.action] = (actionCounts[data.action] || 0) + 1;
+    });
+    
+    const totalActions = behaviorData.length;
+    let entropy = 0;
+    
+    Object.values(actionCounts).forEach(count => {
+      const probability = count / totalActions;
+      entropy -= probability * Math.log2(probability);
+    });
+    
+    return entropy;
+  }
+  
+  /**
+   * 计算行为一致性
+   */
+  calculateBehaviorConsistency(behaviorData) {
+    // 计算行为的一致性
+    if (behaviorData.length < 2) return 1;
+    
+    // 简单实现：计算连续相同动作的比例
+    let consistentCount = 0;
+    
+    for (let i = 1; i < behaviorData.length; i++) {
+      if (behaviorData[i].action === behaviorData[i-1].action) {
+        consistentCount++;
+      }
+    }
+    
+    return consistentCount / (behaviorData.length - 1);
+  }
+  
+  /**
+   * 计算方差
+   */
+  calculateVariance(values) {
+    if (values.length === 0) return 0;
+    
+    const mean = values.reduce((sum, v) => sum + v, 0) / values.length;
+    const squaredDiffs = values.map(v => Math.pow(v - mean, 2));
+    return squaredDiffs.reduce((sum, diff) => sum + diff, 0) / values.length;
+  }
 
   extractDeviceContext(behaviorData) {
     const devices = behaviorData.map(d => d.device).filter(Boolean);
@@ -1117,7 +1717,7 @@ export class BehaviorPredictor extends EventEmitter {
   destroy() {
     // 保存用户配置
     const profiles = Object.fromEntries(this.userProfiles);
-    localStorage.setItem('behavior_predictor_profiles', JSON.stringify(profiles));
+    setLocalStorageItem('behavior_predictor_profiles', profiles);
     
     this.predictionCache.clear();
     this.trainingData.clear();

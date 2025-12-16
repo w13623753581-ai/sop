@@ -1,12 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { CalendarService } from './CalendarService';
-import { CalendarEvent, CalendarTask, CalendarView, CalendarFilters } from './types';
-import { DataStoreCenter } from '@/services/DataStoreCenter';
-import { callQwenModel, AI_ASSISTANTS } from '@/services/AIService';
+import { CalendarEvent, CalendarTask, CalendarView, CalendarFilter } from './types';
+import { callQwenModel } from '../../services/AIService';
 
 interface CalendarContextType {
-  view: CalendarViewType;
-  setView: (view: CalendarViewType) => void;
+  view: CalendarView;
+  setView: (view: CalendarView) => void;
   selectedDate: Date;
   setSelectedDate: (date: Date) => void;
   events: CalendarEvent[];
@@ -31,10 +30,12 @@ interface CalendarContextType {
   deleteEvent: (id: string) => Promise<void>;
   refreshData: () => void;
   syncTasksWithCalendar: (tasks: any[]) => void;
+  resetState: () => void;
   getEventsForDate: (date: Date) => CalendarEvent[];
   getTasksForDate: (date: Date) => any[];
   getEventsForDateRange: (startDate: Date, endDate: Date) => CalendarEvent[];
   getTasksForDateRange: (startDate: Date, endDate: Date) => any[];
+  getNearbyFestivals: (startDate: Date, endDate: Date) => any[];
   getCalendarStats: () => Promise<any>;
   generateAIInsights: () => Promise<any>;
 }
@@ -54,7 +55,7 @@ interface CalendarProviderProps {
 }
 
 export const CalendarProvider: React.FC<CalendarProviderProps> = ({ children }) => {
-  const [view, setView] = useState<CalendarViewType>({ type: 'month', date: new Date() });
+  const [view, setView] = useState<CalendarView>({ type: 'month', date: new Date() });
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
@@ -85,11 +86,13 @@ export const CalendarProvider: React.FC<CalendarProviderProps> = ({ children }) 
 
   const refreshData = () => {
     const allEvents = calendarService.getAllEvents();
+    const allTasks = calendarService.syncTasksWithCalendar();
     setEvents(allEvents);
+    setTasks(allTasks);
   };
 
   const createEvent = async (eventData: Omit<CalendarEvent, 'id' | 'createdAt' | 'updatedAt'>) => {
-    const newEvent = calendarService.createEvent(eventData);
+    const newEvent = await calendarService.createEvent(eventData);
     setEvents(prev => [...prev, newEvent]);
     await saveDataToStorage();
   };
@@ -128,20 +131,33 @@ export const CalendarProvider: React.FC<CalendarProviderProps> = ({ children }) 
   };
 
   const getEventsForDateRange = (startDate: Date, endDate: Date): CalendarEvent[] => {
-    return events.filter(event => {
-      const eventStart = new Date(event.startDate);
-      const eventEnd = new Date(event.endDate);
-      return (eventStart >= startDate && eventStart <= endDate) ||
-             (eventEnd >= startDate && eventEnd <= endDate) ||
-             (eventStart <= startDate && eventEnd >= endDate);
-    });
+    // 直接从CalendarService获取最新事件数据
+    return calendarService.getEventsForDateRange(startDate, endDate);
   };
 
   const getTasksForDateRange = (startDate: Date, endDate: Date): any[] => {
-    return tasks.filter(task => {
-      if (!task.dueDate) return false;
-      const taskDate = new Date(task.dueDate);
-      return taskDate >= startDate && taskDate <= endDate;
+    // 直接从CalendarService获取最新任务数据
+    return calendarService.getTasksForDateRange(startDate, endDate);
+  };
+
+  // 获取指定日期范围内的重要节日
+  const getNearbyFestivals = (startDate: Date, endDate: Date): any[] => {
+    // 重要节日列表（示例数据，可根据实际需求扩展）
+    const festivals = [
+      { name: '元旦', date: new Date(new Date().getFullYear(), 0, 1), importance: 'high' },
+      { name: '春节', date: new Date(new Date().getFullYear(), 1, 10), importance: 'high' }, // 示例日期，实际每年不同
+      { name: '清明节', date: new Date(new Date().getFullYear(), 3, 4), importance: 'medium' },
+      { name: '劳动节', date: new Date(new Date().getFullYear(), 4, 1), importance: 'high' },
+      { name: '端午节', date: new Date(new Date().getFullYear(), 5, 14), importance: 'medium' },
+      { name: '中秋节', date: new Date(new Date().getFullYear(), 8, 15), importance: 'high' },
+      { name: '国庆节', date: new Date(new Date().getFullYear(), 9, 1), importance: 'high' },
+      { name: '圣诞节', date: new Date(new Date().getFullYear(), 11, 25), importance: 'low' },
+    ];
+
+    // 过滤出在指定日期范围内的节日
+    return festivals.filter(festival => {
+      const festivalDate = new Date(festival.date);
+      return festivalDate >= startDate && festivalDate <= endDate;
     });
   };
 
@@ -151,7 +167,7 @@ export const CalendarProvider: React.FC<CalendarProviderProps> = ({ children }) 
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     
     const recentEvents = events.filter(event => {
-      const eventDate = new Date(event.startDate || event.date);
+      const eventDate = new Date(event.startDate);
       return eventDate >= thirtyDaysAgo && eventDate <= now;
     });
     
@@ -212,6 +228,36 @@ export const CalendarProvider: React.FC<CalendarProviderProps> = ({ children }) 
     }
   };
 
+  const resetState = async () => {
+    // 清除所有日历事件
+    const allEvents = calendarService.getAllEvents();
+    for (const event of allEvents) {
+      await calendarService.deleteEvent(event.id);
+    }
+    
+    // 清除统一数据服务中的日历事件
+    const unifiedDataService = (calendarService as any).unifiedDataService;
+    if (unifiedDataService) {
+      // 清除所有日历事件
+      unifiedDataService.data.calendarEvents = [];
+      
+      // 清除所有与日历相关的任务
+      unifiedDataService.data.tasks = unifiedDataService.data.tasks.filter((task: any) => !task.isCalendarEvent);
+    }
+    
+    // 重置所有状态值
+    setView({ type: 'month', date: new Date() });
+    setSelectedDate(new Date());
+    setEvents([]);
+    setTasks([]);
+    setShowEventModal(false);
+    setShowTaskModal(false);
+    setSelectedEvent(null);
+    setShowEvents(true);
+    setShowTasks(true);
+    setFilter({ showTasks: true, showEvents: true });
+  };
+
   const value: CalendarContextType = {
     view,
     setView,
@@ -236,10 +282,12 @@ export const CalendarProvider: React.FC<CalendarProviderProps> = ({ children }) 
     deleteEvent,
     refreshData,
     syncTasksWithCalendar,
+    resetState,
     getEventsForDate,
     getTasksForDate,
     getEventsForDateRange,
     getTasksForDateRange,
+    getNearbyFestivals,
     getCalendarStats,
     generateAIInsights,
   };

@@ -252,6 +252,7 @@ export class EmotionMonitor extends EventEmitter {
   getEmotions(filters = {}) {
     let emotions = Array.from(this.emotions.values());
     
+    // 应用过滤条件
     if (filters.emotion) {
       emotions = emotions.filter(e => e.emotion === filters.emotion);
     }
@@ -282,7 +283,17 @@ export class EmotionMonitor extends EventEmitter {
       );
     }
     
-    return emotions.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    // 排序
+    emotions.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    
+    // 应用分页
+    if (filters.page && filters.limit) {
+      const startIndex = (filters.page - 1) * filters.limit;
+      const endIndex = startIndex + filters.limit;
+      return emotions.slice(startIndex, endIndex);
+    }
+    
+    return emotions;
   }
 
   getMoodTrend(days = 7) {
@@ -315,13 +326,21 @@ export class EmotionMonitor extends EventEmitter {
     return trend;
   }
 
-  getEmotionStats() {
-    const emotions = Array.from(this.emotions.values());
+  getEmotionStats(days = 30) {
+    // 获取最近指定天数的情绪记录用于统计
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setDate(endDate.getDate() - days);
+    
+    // 只处理最近指定天数的情绪记录，避免性能问题
+    const recentEmotions = Array.from(this.emotions.values())
+      .filter(emotion => new Date(emotion.timestamp) >= startDate);
+    
     const stats = {
-      total: emotions.length,
+      total: recentEmotions.length,
       byEmotion: {},
       averageIntensity: 0,
-      recentTrend: this.getMoodTrend(7),
+      recentTrend: this.getMoodTrend(Math.min(days, 7)), // 最多返回7天的趋势
       triggers: {},
       hourlyPattern: new Array(24).fill(0),
       weeklyPattern: new Array(7).fill(0)
@@ -329,7 +348,7 @@ export class EmotionMonitor extends EventEmitter {
 
     let totalIntensity = 0;
     
-    emotions.forEach(emotion => {
+    recentEmotions.forEach(emotion => {
       stats.byEmotion[emotion.emotion] = (stats.byEmotion[emotion.emotion] || 0) + 1;
       totalIntensity += emotion.intensity;
       
@@ -345,7 +364,7 @@ export class EmotionMonitor extends EventEmitter {
       stats.weeklyPattern[dayOfWeek]++;
     });
     
-    stats.averageIntensity = emotions.length > 0 ? totalIntensity / emotions.length : 0;
+    stats.averageIntensity = recentEmotions.length > 0 ? totalIntensity / recentEmotions.length : 0;
     
     return stats;
   }

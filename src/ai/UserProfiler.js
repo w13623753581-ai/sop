@@ -1,4 +1,5 @@
 import { EventEmitter } from '../utils/EventEmitter.js';
+import { getLocalStorageItem, setLocalStorageItem } from '../services/storageService.js';
 
 export class UserProfiler extends EventEmitter {
   constructor() {
@@ -139,10 +140,10 @@ export class UserProfiler extends EventEmitter {
   }
 
   async loadUserProfiles() {
-    const storedProfiles = localStorage.getItem('user_profiler_profiles');
+    const storedProfiles = getLocalStorageItem('user_profiler_profiles');
     if (storedProfiles) {
       try {
-        const profiles = JSON.parse(storedProfiles);
+        const profiles = storedProfiles;
         for (const [userId, profile] of Object.entries(profiles)) {
           this.userProfiles.set(userId, profile);
         }
@@ -1169,7 +1170,7 @@ export class UserProfiler extends EventEmitter {
   destroy() {
     // 保存用户画像
     const profiles = Object.fromEntries(this.userProfiles);
-    localStorage.setItem('user_profiler_profiles', JSON.stringify(profiles));
+    setLocalStorageItem('user_profiler_profiles', profiles);
     
     this.userProfiles.clear();
     this.preferenceModels.clear();

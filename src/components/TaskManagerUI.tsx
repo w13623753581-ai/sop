@@ -1,30 +1,9 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import ReactDOM from 'react-dom';
 import { Plus, Search, Filter, Calendar, Clock, Flag, CheckCircle, Circle, Edit3, Trash2, BarChart3, Settings, Download, Upload, ChevronRight, ChevronDown } from 'lucide-react';
 import { useTaskContext } from '../core/tasks/TaskContext';
-
-interface Task {
-  id: string;
-  title: string;
-  description: string;
-  priority: 'low' | 'medium' | 'high' | 'urgent';
-  status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
-  category: string;
-  dueDate: string | null;
-  estimatedTime: number; // 分钟
-  actualTime: number; // 分钟
-  tags: string[];
-  reminders: string[];
-  repeat: string | null;
-  parentId: string | null; // 父任务ID，null表示顶级任务
-  isExpanded: boolean; // 节点是否展开
-  level: number; // 节点层级，0为顶级
-  progress: number; // 任务进度，0-100
-  createdAt: string;
-  updatedAt: string;
-  completedAt: string | null;
-  userId: string;
-  projectId: string | null;
-}
+import { Task } from '../core/unified/UnifiedDataModel';
+import GanttChart from './GanttChart';
 
 interface TaskFilter {
   status?: string[];
@@ -90,11 +69,91 @@ export const TaskManagerUI: React.FC = () => {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [taskToDelete, setTaskToDelete] = useState<string | null>(null);
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
+  
+  // 使用 useRef 保存模态框状态，避免组件重新渲染时状态丢失
+  const deleteModalRef = useRef({
+    isOpen: false,
+    taskId: null as string | null
+  });
+  
+  // 同步状态到 useRef
+  useEffect(() => {
+    deleteModalRef.current.isOpen = showDeleteConfirm;
+    deleteModalRef.current.taskId = taskToDelete;
+  }, [showDeleteConfirm, taskToDelete]);
+  // 甘特图相关状态
+  const [showGanttChart, setShowGanttChart] = useState(false);
+  const [selectedGanttTaskId, setSelectedGanttTaskId] = useState<string | null>(null);
+  const [showAllTasksGantt, setShowAllTasksGantt] = useState(true);
 
   // 构建树形结构数据
   const treeData = useMemo(() => {
     return buildTreeStructure ? buildTreeStructure() : [];
   }, [tasks, buildTreeStructure]);
+
+  // 识别需要显示甘特图的任务（顶级任务，或者有子任务的任务）
+  const tasksWithMultipleSubtasks = useMemo(() => {
+    // 情况1：有顶级任务，且至少有一个任务有子任务
+    const hasTasksWithChildren = tasks.some(task => {
+      const childCount = tasks.filter(child => child.parentId === task.id).length;
+      return childCount > 0;
+    });
+    
+    if (hasTasksWithChildren) {
+      // 如果有任务有子任务，显示所有顶级任务的甘特图
+      return tasks.filter(task => !task.parentId);
+    } 
+    // 情况2：没有任务有子任务，但有至少2个任务，显示所有任务的甘特图
+    else if (tasks.length >= 2) {
+      // 创建一个虚拟顶级任务来包裹所有任务
+      return [{ 
+        id: 'virtual-top',
+        title: '所有任务',
+        parentId: null,
+        level: 0,
+        status: 'pending',
+        priority: 'medium',
+        progress: 0,
+        startDate: null,
+        endDate: null,
+        dueDate: null,
+        estimatedTime: 0,
+        actualTime: 0,
+        category: 'general',
+        tags: [],
+        description: '',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        isExpanded: true,
+        completedAt: null,
+        assignedTo: null,
+        isCalendarEvent: false,
+        userId: ''
+      }];
+    }
+    
+    return [];
+  }, [tasks]);
+
+  // 获取所有需要显示在甘特图中的任务（包括顶级任务和其子任务）
+  const getGanttChartTasks = (parentTask: Task): Task[] => {
+    if (!parentTask) return [];
+    
+    if (parentTask.id === 'virtual-top') {
+      // 如果是虚拟顶级任务，返回所有任务
+      return tasks;
+    }
+    
+    const childTasks = tasks.filter(task => task.parentId === parentTask.id);
+    return [parentTask, ...childTasks.flatMap(getGanttChartTasks)];
+  };
+
+  // 当点击甘特图中的任务时
+  const handleGanttTaskClick = (task: Task) => {
+    setSelectedTask(task);
+    setFormData(task);
+    setIsEditing(true);
+  };
 
   // 处理节点展开/折叠
   const handleToggleExpansion = (taskId: string) => {
@@ -256,12 +315,18 @@ export const TaskManagerUI: React.FC = () => {
           </div>
         </div>
         
-        {/* 递归渲染子任务 */}
+        {/* 递归渲染子任务 - 确保子任务也符合筛选条件 */}
         {hasChildren && isExpanded && (
           <div className="mt-2">
-            {getChildTasks && getChildTasks(task.id).map(childTask => 
-              renderTaskItem(childTask, level + 1)
-            )}
+            {getChildTasks && getChildTasks(task.id)
+              // 确保子任务也符合当前的筛选条件
+              .filter(childTask => {
+                // 检查子任务是否在filteredTasks中（即是否符合筛选条件）
+                return filteredTasks.some(filteredTask => filteredTask.id === childTask.id);
+              })
+              .map(childTask => 
+                renderTaskItem(childTask, level + 1)
+              )}
           </div>
         )}
       </div>
@@ -339,9 +404,9 @@ export const TaskManagerUI: React.FC = () => {
     e.preventDefault();
     
     if (isCreating) {
-      createTask();
+      createTask(formData);
     } else if (isEditing && selectedTask) {
-      updateTask(selectedTask.id);
+      updateTask(selectedTask.id, formData);
     }
     
     resetForm();
@@ -355,10 +420,12 @@ export const TaskManagerUI: React.FC = () => {
     setShowDeleteConfirm(true);
   };
 
-  const handleDeleteTask = (taskId: string) => {
-    deleteTask(taskId);
-    setShowDeleteConfirm(false);
-    setTaskToDelete(null);
+  const handleDeleteTask = () => {
+    if (taskToDelete) {
+      deleteTask(taskToDelete);
+      setShowDeleteConfirm(false);
+      setTaskToDelete(null);
+    }
   };
 
   const handleCancelDelete = () => {
@@ -377,23 +444,7 @@ export const TaskManagerUI: React.FC = () => {
 
   // 处理任务状态切换
   const handleToggleTaskStatus = (taskId: string, currentStatus: string) => {
-    let newStatus: string;
-    
-    switch (currentStatus) {
-      case 'pending':
-        newStatus = 'in_progress';
-        break;
-      case 'in_progress':
-        newStatus = 'completed';
-        break;
-      case 'completed':
-        newStatus = 'pending';
-        break;
-      default:
-        newStatus = 'pending';
-    }
-    
-    toggleTaskStatus(taskId, newStatus);
+    toggleTaskStatus(taskId);
   };
 
   // 处理添加子任务
@@ -471,6 +522,93 @@ export const TaskManagerUI: React.FC = () => {
           </div>
         </div>
 
+        {/* 甘特图控制区域 */}
+        <div className="bg-white p-4 rounded-lg shadow-sm border mb-6">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <button
+                onClick={() => setShowGanttChart(!showGanttChart)}
+                className="flex items-center px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors"
+              >
+                {showGanttChart ? '隐藏甘特图' : '显示甘特图'}
+              </button>
+              
+              {/* 模式切换 */}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowAllTasksGantt(true)}
+                  className={`px-4 py-2 rounded-lg transition-colors ${showAllTasksGantt ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+                >
+                  总甘特图
+                </button>
+                <button
+                  onClick={() => setShowAllTasksGantt(false)}
+                  className={`px-4 py-2 rounded-lg transition-colors ${!showAllTasksGantt ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}
+                >
+                  单个任务
+                </button>
+              </div>
+            </div>
+            
+            {/* 任务选择器 - 仅在单个任务模式下显示 */}
+            {!showAllTasksGantt && (
+              <div className="flex-1 md:max-w-xs">
+                <select
+                  value={selectedGanttTaskId || ''}
+                  onChange={(e) => setSelectedGanttTaskId(e.target.value || null)}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                >
+                  <option value="">选择任务</option>
+                  {/* 只显示顶级任务 */}
+                  {tasks.filter(task => !task.parentId).map(task => (
+                    <option key={task.id} value={task.id}>
+                      {task.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 甘特图 - 只有当显示甘特图且有任务时显示 */}
+        {showGanttChart && tasks.length > 0 && (
+          <div className="mb-8">
+            {/* 总甘特图模式 */}
+            {showAllTasksGantt && (
+              <div className="mb-6">
+                <h3 className="text-xl font-semibold text-gray-800 mb-2">
+                  所有任务甘特图
+                </h3>
+                <GanttChart 
+                  tasks={tasks} 
+                  onTaskClick={handleGanttTaskClick}
+                />
+              </div>
+            )}
+            
+            {/* 单个任务模式 */}
+            {!showAllTasksGantt && selectedGanttTaskId && (
+              <div className="mb-6">
+                <h3 className="text-xl font-semibold text-gray-800 mb-2">
+                  任务甘特图: {tasks.find(task => task.id === selectedGanttTaskId)?.title}
+                </h3>
+                <GanttChart 
+                  tasks={getGanttChartTasks(tasks.find(task => task.id === selectedGanttTaskId) as Task)} 
+                  onTaskClick={handleGanttTaskClick}
+                />
+              </div>
+            )}
+            
+            {/* 单个任务模式但未选择任务时的提示 */}
+            {!showAllTasksGantt && !selectedGanttTaskId && (
+              <div className="p-8 bg-gray-50 rounded-lg border border-gray-200 text-center">
+                <p className="text-gray-500">请选择一个任务查看甘特图</p>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* 搜索和过滤 */}
         <div className="flex flex-col md:flex-row gap-4 mb-6">
           <div className="flex-1 relative">
@@ -479,16 +617,16 @@ export const TaskManagerUI: React.FC = () => {
               type="text"
               placeholder="搜索任务..."
               value={filter.searchTerm || ''}
-              onChange={(e) => setFilter(prev => ({ ...prev, searchTerm: e.target.value }))}
+              onChange={(e) => setFilter({ ...filter, searchTerm: e.target.value })}
               className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
           <select
             value={filter.status?.join(',') || ''}
-            onChange={(e) => setFilter(prev => ({ 
-              ...prev, 
+            onChange={(e) => setFilter({ 
+              ...filter, 
               status: e.target.value ? e.target.value.split(',') : undefined 
-            }))}
+            })}
             className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
           >
             <option value="">所有状态</option>
@@ -499,10 +637,10 @@ export const TaskManagerUI: React.FC = () => {
           </select>
           <select
             value={filter.priority?.join(',') || ''}
-            onChange={(e) => setFilter(prev => ({ 
-              ...prev, 
+            onChange={(e) => setFilter({ 
+              ...filter, 
               priority: e.target.value ? e.target.value.split(',') : undefined 
-            }))}
+            })}
             className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
           >
             <option value="">所有优先级</option>
@@ -522,7 +660,7 @@ export const TaskManagerUI: React.FC = () => {
             <option value="title">标题</option>
           </select>
           <button
-            onClick={() => setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')}
+            onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
             className="px-3 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
           >
             {sortOrder === 'asc' ? '↑' : '↓'}
@@ -553,9 +691,40 @@ export const TaskManagerUI: React.FC = () => {
       </div>
 
       {/* 创建/编辑任务模态框 */}
-      {(isCreating || isEditing) && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '600px', padding: '2rem' }}>
+      {(isCreating || isEditing) && ReactDOM.createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: '100%',
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+          }}
+          onClick={() => {
+            resetForm();
+            setIsCreating(false);
+            setIsEditing(false);
+          }}
+        >
+          <div
+            className="modal-content task-modal"
+            style={{
+              maxWidth: '600px',
+              padding: '2rem',
+              backgroundColor: 'white',
+              borderRadius: '8px',
+              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+              position: 'relative',
+              width: '100%',
+              margin: '0 1rem',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <h3 className="text-xl font-semibold mb-6">
               {isCreating ? '创建新任务' : '编辑任务'}
             </h3>
@@ -568,7 +737,7 @@ export const TaskManagerUI: React.FC = () => {
                   type="text"
                   required
                   value={formData.title}
-                  onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
@@ -578,7 +747,7 @@ export const TaskManagerUI: React.FC = () => {
                 </label>
                 <textarea
                   value={formData.description}
-                  onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   rows={3}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
@@ -590,7 +759,7 @@ export const TaskManagerUI: React.FC = () => {
                   </label>
                   <select
                     value={formData.priority}
-                    onChange={(e) => setFormData(prev => ({ ...prev, priority: e.target.value as any }))}
+                    onChange={(e) => setFormData({ ...formData, priority: e.target.value as any })}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="low">低</option>
@@ -605,7 +774,7 @@ export const TaskManagerUI: React.FC = () => {
                   </label>
                   <select
                     value={formData.category}
-                    onChange={(e) => setFormData(prev => ({ ...prev, category: e.target.value }))}
+                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="工作">工作</option>
@@ -624,7 +793,7 @@ export const TaskManagerUI: React.FC = () => {
                   <input
                     type="date"
                     value={formData.dueDate || ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, dueDate: e.target.value }))}
+                    onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -636,7 +805,7 @@ export const TaskManagerUI: React.FC = () => {
                     type="number"
                     min="0"
                     value={formData.estimatedTime || 0}
-                    onChange={(e) => setFormData(prev => ({ ...prev, estimatedTime: parseInt(e.target.value) || 0 }))}
+                    onChange={(e) => setFormData({ ...formData, estimatedTime: parseInt(e.target.value) || 0 })}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -648,10 +817,10 @@ export const TaskManagerUI: React.FC = () => {
                 <input
                   type="text"
                   value={formData.tags.join(', ')}
-                  onChange={(e) => setFormData(prev => ({ 
-                    ...prev, 
+                  onChange={(e) => setFormData({ 
+                    ...formData, 
                     tags: e.target.value.split(',').map(tag => tag.trim()).filter(Boolean)
-                  }))}
+                  })}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -663,10 +832,10 @@ export const TaskManagerUI: React.FC = () => {
                 </label>
                 <select
                   value={formData.parentId || ''}
-                  onChange={(e) => setFormData(prev => ({ 
-                    ...prev, 
+                  onChange={(e) => setFormData({ 
+                    ...formData, 
                     parentId: e.target.value ? e.target.value : null
-                  }))}
+                  })}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">无父任务 (顶级任务)</option>
@@ -700,42 +869,158 @@ export const TaskManagerUI: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* 删除确认对话框 */}
-      {showDeleteConfirm && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '400px', padding: '2rem' }}>
-            <div className="modal-header">
-              <h3 className="text-xl font-semibold">确认删除任务</h3>
-            </div>
-            <div className="modal-body">
-              <div className="flex items-center mb-4">
-                <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mr-4">
-                  <Trash2 className="w-6 h-6 text-red-600" />
-                </div>
-                <div>
-                  <p className="text-gray-600">此操作不可恢复，确定要删除这个任务吗？</p>
-                </div>
+      {/* 删除确认对话框 - 使用 React.createPortal 渲染到 body */}
+      {showDeleteConfirm && ReactDOM.createPortal(
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: '100%',
+            height: '100%',
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+          onMouseDown={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+          onMouseUp={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+          onMouseOver={(e) => {
+            e.stopPropagation();
+          }}
+          onMouseOut={(e) => {
+            e.stopPropagation();
+          }}
+          onTouchStart={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+          onTouchEnd={(e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: 'white',
+              borderRadius: '8px',
+              padding: '24px',
+              maxWidth: '400px',
+              width: '100%',
+              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+              position: 'relative',
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+            onMouseDown={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+            onMouseUp={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+            onMouseOver={(e) => {
+              e.stopPropagation();
+            }}
+            onMouseOut={(e) => {
+              e.stopPropagation();
+            }}
+            onTouchStart={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+            onTouchEnd={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', marginBottom: '16px' }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                backgroundColor: '#fee2e2',
+                borderRadius: '50%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: '16px',
+              }}>
+                <Trash2 style={{ width: '24px', height: '24px', color: '#dc2626' }} />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '18px', fontWeight: '600', marginBottom: '4px' }}>确认删除任务</h3>
+                <p style={{ color: '#6b7280' }}>此操作不可恢复，确定要删除这个任务吗？</p>
               </div>
             </div>
-            <div className="modal-footer flex justify-end space-x-4">
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
               <button
                 onClick={handleCancelDelete}
-                className="px-6 py-3 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                style={{
+                  padding: '8px 16px',
+                  border: '1px solid #d1d5db',
+                  borderRadius: '6px',
+                  backgroundColor: 'white',
+                  color: '#374151',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                }}
+                onMouseDown={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                }}
+                onTouchStart={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                }}
               >
                 取消
               </button>
               <button
-                onClick={() => taskToDelete && handleDeleteTask(taskToDelete)}
-                className="px-6 py-3 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors"
+                onClick={handleDeleteTask}
+                style={{
+                  padding: '8px 16px',
+                  backgroundColor: '#ef4444',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                }}
+                onMouseDown={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                }}
+                onTouchStart={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                }}
               >
                 确认删除
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <style>{`

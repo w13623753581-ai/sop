@@ -5,7 +5,7 @@ interface DebugEntry {
   id: string;
   timestamp: Date;
   type: 'request' | 'response' | 'error';
-  data: any;
+  data: unknown;
   endpoint?: string;
   method?: string;
   status?: number;
@@ -14,13 +14,13 @@ interface DebugEntry {
 // 扩展Window接口以包含我们的调试函数
 declare global {
   interface Window {
-    logAIDebug?: (type: 'request' | 'response' | 'error', data: any, endpoint?: string, method?: string, status?: number) => void;
+    logAIDebug?: (type: 'request' | 'response' | 'error', data: unknown, endpoint?: string, method?: string, status?: number) => void;
   }
 }
 
 const AIDebugWindow: React.FC = () => {
   const [debugLogs, setDebugLogs] = useState<DebugEntry[]>([]);
-  const [isVisible, setIsVisible] = useState(true); // 默认显示
+  const [isVisible, setIsVisible] = useState(false); // 默认隐藏
   const [filter, setFilter] = useState<'all' | 'request' | 'response' | 'error'>('all');
   
   // 拖动相关状态
@@ -31,7 +31,7 @@ const AIDebugWindow: React.FC = () => {
 
   useEffect(() => {
     // 将logAIDebug函数添加到window对象
-    window.logAIDebug = (type: 'request' | 'response' | 'error', data: any, endpoint?: string, method?: string, status?: number) => {
+    window.logAIDebug = (type: 'request' | 'response' | 'error', data: unknown, endpoint?: string, method?: string, status?: number) => {
       const newEntry: DebugEntry = {
         id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
         timestamp: new Date(),
@@ -81,6 +81,9 @@ const AIDebugWindow: React.FC = () => {
     const handleMouseMove = (e: MouseEvent) => {
       if (!isDragging) return;
       
+      // 添加事件冒泡阻止，避免影响其他组件
+      e.stopPropagation();
+      
       const newX = e.clientX - dragStart.x;
       const newY = e.clientY - dragStart.y;
       
@@ -94,13 +97,14 @@ const AIDebugWindow: React.FC = () => {
       });
     };
 
-    const handleMouseUp = () => {
+    const handleMouseUp = (e: MouseEvent) => {
+      e.stopPropagation();
       setIsDragging(false);
     };
 
     if (isDragging) {
-      document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp);
+      document.addEventListener('mousemove', handleMouseMove, { passive: true });
+      document.addEventListener('mouseup', handleMouseUp, { passive: true });
       
       return () => {
         document.removeEventListener('mousemove', handleMouseMove);

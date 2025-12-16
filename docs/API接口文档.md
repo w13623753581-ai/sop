@@ -2,33 +2,30 @@
 
 ## 概述
 
-SOP系统目前采用前端为主架构，通过前端直接集成外部AI服务（如Ollama和OpenAI）实现AI功能，数据存储使用本地浏览器存储（IndexedDB）。本文档描述了系统当前的数据交互方式和外部API集成规范。
+SOP系统采用前端为主架构，通过前端直接集成外部AI服务（如Ollama和OpenAI）实现AI功能，数据存储使用本地浏览器存储（LocalStorage）。本文档描述了系统当前的数据交互方式、内部API规范和外部AI服务集成方式。
 
 ## 基础信息
 
 - **架构模式**: 前端为主，无独立后端服务
-- **数据存储**: 本地浏览器存储（IndexedDB）
+- **数据存储**: 本地浏览器存储（LocalStorage）
 - **AI服务集成**: Ollama本地模型、OpenAI API
 - **字符编码**: UTF-8
 
 ## 数据存储接口
 
-SOP系统使用本地浏览器存储（IndexedDB）进行数据持久化，通过DataStoreCenter统一管理。
+SOP系统使用本地浏览器存储（LocalStorage）进行数据持久化，通过DataStoreCenter统一管理。
 
 ### 数据存储结构
 
 ```
-IndexedDB (SOPDatabase)
-├── AIChat
-│   ├── conversations (对话数据)
-│   └── models (AI模型配置)
-├── Tasks (任务数据)
-├── Emotions (情绪记录)
-├── Pomodoro (番茄钟记录)
-└── Social (社交网络数据)
-    ├── contacts (联系人)
-    ├── groups (社交群组)
-    └── interactions (互动记录)
+LocalStorage
+├── SOP_DATA_tasks (任务数据)
+├── SOP_DATA_emotions (情绪记录)
+├── SOP_DATA_pomodoro (番茄钟记录)
+├── SOP_DATA_ai_chat (AI对话数据)
+├── SOP_DATA_social_contacts (联系人)
+├── SOP_DATA_social_interactions (互动记录)
+└── SOP_DATA_backups (自动备份数据)
 ```
 
 ### 数据访问接口
@@ -37,19 +34,25 @@ IndexedDB (SOPDatabase)
 
 ```javascript
 // 获取数据
-const data = await dataStore.get(storeName, key);
+const data = DataStoreCenter.getData(moduleName, key = null, defaultValue = undefined);
 
-// 设置数据
-await dataStore.set(storeName, key, value);
+// 保存数据
+await DataStoreCenter.saveData(moduleName, key, data);
+
+// 批量保存数据
+await DataStoreCenter.batchSave(operations);
 
 // 删除数据
-await dataStore.delete(storeName, key);
+await DataStoreCenter.deleteData(moduleName, key);
 
-// 获取所有数据
-const allData = await dataStore.getAll(storeName);
+// 获取模块所有数据
+const moduleData = DataStoreCenter.getModuleData(moduleName);
 
-// 清空存储
-await dataStore.clear(storeName);
+// 导出所有数据
+const allData = await DataStoreCenter.exportAllData();
+
+// 导入数据
+await DataStoreCenter.importData(data);
 ```
 
 ## AI服务集成接口
@@ -831,4 +834,6 @@ function ChatComponent() {
 
 ---
 
-*文档版本: 2.0*
+*文档版本: 2.1*  
+*最后更新: 2025-12-12*  
+*维护团队: 开发团队*

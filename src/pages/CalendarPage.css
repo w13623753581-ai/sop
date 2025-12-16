@@ -1,9 +1,18 @@
 /* 日历页面样式 */
 .calendar-page {
-  height: 100vh;
   display: flex;
   flex-direction: column;
   background: var(--background);
+  padding: 0 1.5rem;
+  max-width: 100%;
+}
+
+/* 智能提醒卡片容器 */
+.calendar-page .smart-reminder-card {
+  margin-bottom: 1.5rem;
+  width: 100%;
+  max-width: 1200px;
+  align-self: center;
 }
 
 .page-header {

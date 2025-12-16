@@ -44,3 +44,21 @@ sidebar-collapse-implementation.md
 sidebar-collapse-test.md
 test-markdown.html
 requirements.txt
+
+# Data files
+data/
+
+# AI debug logs
+ai-debug-logs-*.json
+
+# Example and test files
+export-example.json
+curl-response.txt
+
+# Clean logs script output
+clean_old_logs.py
+
+# Environment variables
+.env
+.env.local
+.env.*.local

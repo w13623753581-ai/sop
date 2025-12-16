@@ -32,6 +32,9 @@ export const CalendarMonthView: React.FC<CalendarMonthViewProps> = ({
     start: calendarStart,
     end: addDays(calendarStart, 41)
   });
+  
+  // 调试：检查生成的天数
+  console.log('生成的日历天数:', calendarDays.length);
 
   // 获取日期的事件和任务
   const getDayEvents = (day: Date) => {

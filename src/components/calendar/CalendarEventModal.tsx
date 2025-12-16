@@ -56,8 +56,8 @@ export const CalendarEventModal: React.FC<CalendarEventModalProps> = ({
       color,
       location,
       reminderMinutes,
-      isRecurring: false,
-      recurrenceRule: null
+      recurrence: null,
+      userId: 'user1'
     };
 
     onSave(newEvent);

@@ -4,6 +4,8 @@ import { IntentProcessor } from './IntentProcessor.js';
 import { BehaviorPredictor } from './BehaviorPredictor.js';
 import { UserProfiler } from './UserProfiler.js';
 import { AdaptiveUIManager } from './AdaptiveUIManager.js';
+import { UnifiedDataService } from '../core/unified/UnifiedDataService.js';
+import { DataContextManager } from './DataContextManager.js';
 
 /**
  * AI集成管理器 - 深度集成智能助手到各个界面
@@ -23,6 +25,10 @@ export class AIIntegrationManager extends EventEmitter {
     this.behaviorPredictor = new BehaviorPredictor();
     this.userProfiler = new UserProfiler();
     this.adaptiveUI = new AdaptiveUIManager();
+    // 初始化统一数据服务
+    this.unifiedDataService = UnifiedDataService.getInstance();
+    // 初始化数据上下文管理器
+    this.dataContextManager = DataContextManager.getInstance();
     
     this.config = {
       contextWindow: 1000, // 上下文窗口大小
@@ -37,6 +43,12 @@ export class AIIntegrationManager extends EventEmitter {
     if (this.initialized) return;
     
     try {
+      // 初始化统一数据服务
+      await this.unifiedDataService.initialize();
+      
+      // 初始化数据上下文管理器
+      await this.dataContextManager.initialize();
+      
       // 初始化AI模型
       await this.modelManager.initialize();
       
@@ -654,6 +666,215 @@ export class AIIntegrationManager extends EventEmitter {
   applyUIOptimization(interfaceName, optimization) {
     // 应用UI优化
     console.log(`应用 ${interfaceName} UI优化:`, optimization);
+  }
+
+  /**
+   * 数据验证和清洗方法
+   * @param data 要验证和清洗的数据
+   * @param dataType 数据类型
+   * @returns 验证和清洗后的数据
+   */
+  validateAndCleanData(data, dataType = 'general') {
+    if (!data) {
+      return null;
+    }
+    
+    let cleanedData = structuredClone(data);
+    
+    // 根据数据类型进行不同的验证和清洗
+    switch (dataType) {
+      case 'task':
+        cleanedData = this.validateTaskData(cleanedData);
+        break;
+      case 'calendar':
+        cleanedData = this.validateCalendarData(cleanedData);
+        break;
+      case 'pomodoro':
+        cleanedData = this.validatePomodoroData(cleanedData);
+        break;
+      case 'course':
+        cleanedData = this.validateCourseData(cleanedData);
+        break;
+      case 'userProfile':
+        cleanedData = this.validateUserProfileData(cleanedData);
+        break;
+      default:
+        cleanedData = this.validateGeneralData(cleanedData);
+    }
+    
+    return cleanedData;
+  }
+
+  /**
+   * 验证通用数据
+   */
+  validateGeneralData(data) {
+    // 移除空值和undefined值
+    const cleanedData = {};
+    for (const [key, value] of Object.entries(data)) {
+      if (value !== null && value !== undefined && value !== '') {
+        cleanedData[key] = value;
+      }
+    }
+    return cleanedData;
+  }
+
+  /**
+   * 验证任务数据
+   */
+  validateTaskData(data) {
+    const cleanedData = this.validateGeneralData(data);
+    
+    // 验证必填字段
+    if (!cleanedData.title) {
+      cleanedData.title = '未命名任务';
+    }
+    
+    // 验证状态
+    const validStatuses = ['pending', 'in_progress', 'completed', 'cancelled'];
+    if (!cleanedData.status || !validStatuses.includes(cleanedData.status)) {
+      cleanedData.status = 'pending';
+    }
+    
+    // 验证优先级
+    const validPriorities = ['low', 'medium', 'high', 'urgent'];
+    if (!cleanedData.priority || !validPriorities.includes(cleanedData.priority)) {
+      cleanedData.priority = 'medium';
+    }
+    
+    return cleanedData;
+  }
+
+  /**
+   * 验证日历数据
+   */
+  validateCalendarData(data) {
+    const cleanedData = this.validateGeneralData(data);
+    
+    // 验证必填字段
+    if (!cleanedData.title) {
+      cleanedData.title = '未命名事件';
+    }
+    
+    // 验证时间格式
+    if (cleanedData.startDate) {
+      cleanedData.startDate = this.validateDate(cleanedData.startDate);
+    }
+    
+    if (cleanedData.endDate) {
+      cleanedData.endDate = this.validateDate(cleanedData.endDate);
+    }
+    
+    // 确保结束时间不早于开始时间
+    if (cleanedData.startDate && cleanedData.endDate) {
+      if (new Date(cleanedData.endDate) < new Date(cleanedData.startDate)) {
+        cleanedData.endDate = cleanedData.startDate;
+      }
+    }
+    
+    return cleanedData;
+  }
+
+  /**
+   * 验证番茄钟数据
+   */
+  validatePomodoroData(data) {
+    const cleanedData = this.validateGeneralData(data);
+    
+    // 验证模式
+    const validModes = ['work', 'shortBreak', 'longBreak'];
+    if (!cleanedData.mode || !validModes.includes(cleanedData.mode)) {
+      cleanedData.mode = 'work';
+    }
+    
+    // 验证时长
+    if (cleanedData.duration && (cleanedData.duration < 1 || cleanedData.duration > 3600)) {
+      cleanedData.duration = 1500; // 默认25分钟
+    }
+    
+    return cleanedData;
+  }
+
+  /**
+   * 验证课程数据
+   */
+  validateCourseData(data) {
+    const cleanedData = this.validateGeneralData(data);
+    
+    // 验证必填字段
+    if (!cleanedData.name) {
+      cleanedData.name = '未命名课程';
+    }
+    
+    // 验证状态
+    const validStatuses = ['not-started', 'in-progress', 'completed'];
+    if (!cleanedData.status || !validStatuses.includes(cleanedData.status)) {
+      cleanedData.status = 'not-started';
+    }
+    
+    // 验证时长
+    if (cleanedData.totalHours && cleanedData.totalHours < 0) {
+      cleanedData.totalHours = 0;
+    }
+    
+    if (cleanedData.usedHours && cleanedData.usedHours < 0) {
+      cleanedData.usedHours = 0;
+    }
+    
+    // 确保剩余时长计算正确
+    if (cleanedData.totalHours !== undefined && cleanedData.usedHours !== undefined) {
+      cleanedData.remainingHours = Math.max(0, cleanedData.totalHours - cleanedData.usedHours);
+    }
+    
+    return cleanedData;
+  }
+
+  /**
+   * 验证用户画像数据
+   */
+  validateUserProfileData(data) {
+    const cleanedData = this.validateGeneralData(data);
+    
+    // 验证数值范围
+    if (cleanedData.taskCompletionRate !== undefined) {
+      cleanedData.taskCompletionRate = Math.max(0, Math.min(1, cleanedData.taskCompletionRate));
+    }
+    
+    if (cleanedData.averagePomodorosPerDay !== undefined) {
+      cleanedData.averagePomodorosPerDay = Math.max(0, cleanedData.averagePomodorosPerDay);
+    }
+    
+    return cleanedData;
+  }
+
+  /**
+   * 验证日期格式
+   */
+  validateDate(dateString) {
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) {
+      return new Date().toISOString();
+    }
+    return date.toISOString();
+  }
+
+  /**
+   * 数据去重
+   */
+  deduplicateData(dataArray, key = 'id') {
+    if (!Array.isArray(dataArray)) {
+      return [];
+    }
+    
+    const seen = new Set();
+    return dataArray.filter(item => {
+      const id = item[key];
+      if (seen.has(id)) {
+        return false;
+      }
+      seen.add(id);
+      return true;
+    });
   }
 
   /**

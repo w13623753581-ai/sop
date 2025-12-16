@@ -1,4 +1,5 @@
 import { EventEmitter } from '../utils/EventEmitter.js';
+import { getLocalStorageItem, setLocalStorageItem } from '../services/storageService.js';
 
 /**
  * 自适应UI管理器 - 根据用户行为和偏好动态调整界面
@@ -262,10 +263,10 @@ export class AdaptiveUIManager extends EventEmitter {
   async loadUserPreferences() {
     try {
       // 在实际应用中，这里会从本地存储或服务器加载用户偏好
-      const savedPreferences = localStorage.getItem('uiPreferences');
+      const savedPreferences = getLocalStorageItem('uiPreferences');
       
       if (savedPreferences) {
-        const preferences = JSON.parse(savedPreferences);
+        const preferences = savedPreferences;
         this.userPreferences = new Map(Object.entries(preferences));
       } else {
         // 设置默认偏好
@@ -297,10 +298,10 @@ export class AdaptiveUIManager extends EventEmitter {
   async loadUserProfile() {
     try {
       // 在实际应用中，这里会从本地存储或服务器加载用户配置文件
-      const savedProfile = localStorage.getItem('uiProfile');
+      const savedProfile = getLocalStorageItem('uiProfile');
       
       if (savedProfile) {
-        return JSON.parse(savedProfile);
+        return savedProfile;
       } else {
         // 创建默认配置文件
         return this.createDefaultProfile();
@@ -510,7 +511,7 @@ export class AdaptiveUIManager extends EventEmitter {
     
     // 保存配置文件
     try {
-      localStorage.setItem('uiProfile', JSON.stringify(this.currentProfile));
+      setLocalStorageItem('uiProfile', this.currentProfile);
     } catch (error) {
       console.error('保存用户配置文件失败:', error);
     }
@@ -725,5 +726,23 @@ export class AdaptiveUIManager extends EventEmitter {
     
     this.initialized = false;
     this.emit('ui:cleanup');
+  }
+  
+  /**
+   * 销毁管理器
+   */
+  async destroy() {
+    // 调用清理方法
+    this.cleanup();
+    
+    // 清理所有事件监听器
+    this.removeAllListeners();
+    
+    // 清空数据
+    this.adaptationHistory = [];
+    this.userPreferences.clear();
+    this.behaviorPatterns.clear();
+    
+    console.log('自适应UI管理器已销毁');
   }
 }

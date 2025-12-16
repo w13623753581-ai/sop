@@ -1,67 +1,115 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import PomodoroTimerUI from '../components/PomodoroTimerUI';
-import PageAIAssistant from '../components/PageAIAssistant';
-import { getData } from '../features/social/utils/DataStoreAccess.js';
+import ResetButton from '../components/common/ResetButton';
+import ImportExportButton from '../components/import-export/ImportExportButton';
+import ImportModal from '../components/import-export/ImportModal';
+import ExportModal from '../components/import-export/ExportModal';
+import { usePomodoroContext } from '../core/tasks/PomodoroContext';
+import { dataManager } from '../core/data/DataManager';
+import { FileFormat } from '../components/import-export/ImportExportButton';
 
 const PomodoroPage: React.FC = () => {
-  const [pageData, setPageData] = useState<any>({});
-
-  // 准备页面数据供AI使用
-  useEffect(() => {
-    const loadPomodoroData = async () => {
-      try {
-        const pomodoroSessions = await getData('PomodoroTimer', 'sessions', []) || [];
-        const dailyStats = await getData('PomodoroTimer', 'dailyStats', {}) || {};
-        const tasks = await getData('PomodoroTimer', 'tasks', []) || [];
-        
-        // 计算番茄钟统计数据
-        const pomodoroStats = {
-          totalSessions: pomodoroSessions.length,
-          totalFocusTime: pomodoroSessions.reduce((total: number, session: any) => total + (session.duration || 0), 0),
-          todayFocusTime: dailyStats[new Date().toISOString().split('T')[0]]?.totalFocusTime || 0,
-          averageSessionLength: pomodoroSessions.length > 0 
-            ? pomodoroSessions.reduce((total: number, session: any) => total + (session.duration || 0), 0) / pomodoroSessions.length 
-            : 0,
-          completedTasks: tasks.filter((task: any) => task && task.completed).length,
-          pendingTasks: tasks.filter((task: any) => task && !task.completed).length,
-          recentSessions: pomodoroSessions.slice(-5).reverse() // 最近5次会话
-        };
-        
-        setPageData(pomodoroStats);
-      } catch (error) {
-        console.error('加载番茄钟数据失败:', error);
-        setPageData({ 
-          totalSessions: 0, 
-          totalFocusTime: 0, 
-          todayFocusTime: 0, 
-          averageSessionLength: 0,
-          completedTasks: 0,
-          pendingTasks: 0,
-          recentSessions: []
-        });
-      }
-    };
-    
-    loadPomodoroData();
-  }, []);
+  const { resetState } = usePomodoroContext();
+  
+  // 导入导出相关状态
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [selectedImportFormat, setSelectedImportFormat] = useState<FileFormat>('json');
+  const [selectedExportFormat, setSelectedExportFormat] = useState<FileFormat>('json');
+  const [dataTypes, setDataTypes] = useState<string[]>(['PomodoroSessions', 'PomodoroTasks', 'PomodoroSettings']);
+  const [dataStats, setDataStats] = useState<Record<string, number>>({});
+  
+  // 处理导入按钮点击
+  const handleImportClick = (format: FileFormat) => {
+    setSelectedImportFormat(format);
+    setImportModalOpen(true);
+  };
+  
+  // 处理导出按钮点击
+  const handleExportClick = (format: FileFormat) => {
+    setSelectedExportFormat(format);
+    setExportModalOpen(true);
+  };
+  
+  // 处理导入完成
+  const handleImportComplete = (result: any) => {
+    console.log('番茄钟数据导入完成:', result);
+    // 数据会通过统一数据服务自动同步
+  };
+  
+  // 处理导入
+  const handleImport = async (fileContent: string | ArrayBuffer, format: FileFormat, options: any) => {
+    return await dataManager.importData(fileContent, format, {
+      mode: options.mode,
+      validate: options.validate,
+      skipExisting: options.skipExisting,
+      progressCallback: options.progressCallback
+    });
+  };
+  
+  // 处理导出
+  const handleExport = async (options: any) => {
+    return await dataManager.exportData({
+      types: options.types,
+      format: options.format,
+      scope: options.scope,
+      progressCallback: options.progressCallback
+    });
+  };
 
   return (
     <div className="page-container">
       <div className="page-header">
-        <h1>番茄钟</h1>
-        <p>使用番茄工作法提高专注力和效率</p>
+        <div className="flex justify-between items-center">
+          <div>
+            <h1>番茄钟</h1>
+            <p>使用番茄工作法提高专注力和效率</p>
+          </div>
+          <div className="flex gap-2">
+            <ImportExportButton
+              operations={['import', 'export']}
+              formats={['json', 'csv', 'excel']}
+              onImport={handleImportClick}
+              onExport={handleExportClick}
+              buttonText="番茄钟数据管理"
+              className=""
+            />
+            <ResetButton
+              onReset={resetState}
+              confirmMessage="确定要重置番茄钟吗？"
+              successMessage="番茄钟重置成功"
+              errorMessage="番茄钟重置失败"
+            />
+          </div>
+        </div>
       </div>
       <div className="page-divider"></div>
       <div className="page-content">
         <PomodoroTimerUI />
       </div>
-      <PageAIAssistant 
-        pageType="pomodoro" 
-        pageData={pageData}
-        userContext={{
-          currentFocus: '工作',
-          goals: ['提高专注力', '保持工作节奏'],
-          recentActivities: ['开始番茄钟', '完成专注时段']
+      
+      {/* 导入模态框 */}
+      <ImportModal
+        isOpen={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        format={selectedImportFormat}
+        onImportComplete={handleImportComplete}
+        onImport={handleImport}
+        dataType="pomodoro"
+      />
+      
+      {/* 导出模态框 */}
+      <ExportModal
+        isOpen={exportModalOpen}
+        onClose={() => setExportModalOpen(false)}
+        defaultFormat={selectedExportFormat}
+        dataTypes={dataTypes}
+        onExport={handleExport}
+        dataStats={dataStats}
+        dataTypeLabels={{
+          PomodoroSessions: '番茄钟会话',
+          PomodoroTasks: '番茄钟任务',
+          PomodoroSettings: '番茄钟设置'
         }}
       />
     </div>

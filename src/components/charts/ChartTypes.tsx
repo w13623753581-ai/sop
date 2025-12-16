@@ -29,12 +29,14 @@ export interface TimeSeriesData {
   date: string;
   value: number;
   category?: string;
+  isPrediction?: boolean;
 }
 
 export interface CategoryData {
   name: string;
   value: number;
   color?: string;
+  [key: string]: any;
 }
 
 export interface ScatterData {
@@ -61,11 +63,27 @@ export const TrendLineChart: React.FC<{
     });
   }
 
+  // 确保data是有效的数组
+  const validData = Array.isArray(data) ? data : [];
+  const validCombinedData = Array.isArray(combinedData) ? combinedData : [];
+
+  // 空数据处理
+  if (validData.length === 0 && (!showPrediction || predictionData.length === 0)) {
+    return (
+      <div className="w-full">
+        <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
+        <div className="flex items-center justify-center h-[${height}px] bg-gray-50 border border-gray-200 rounded-lg">
+          <p className="text-gray-500">暂无数据</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full">
       <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
       <ResponsiveContainer width="100%" height={height}>
-        <LineChart data={combinedData} onClick={(payload) => { if (onPointClick) onPointClick(payload); }}>
+        <LineChart data={validCombinedData} onClick={(payload) => { if (onPointClick) onPointClick(payload); }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
           <XAxis 
             dataKey="date" 
@@ -112,11 +130,26 @@ export const AreaChartComponent: React.FC<{
   color?: string;
   height?: number;
 }> = ({ data, title, color = '#10B981', height = 300 }) => {
+  // 确保data是有效的数组
+  const validData = Array.isArray(data) ? data : [];
+
+  // 空数据处理
+  if (validData.length === 0) {
+    return (
+      <div className="w-full">
+        <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
+        <div className="flex items-center justify-center h-[${height}px] bg-gray-50 border border-gray-200 rounded-lg">
+          <p className="text-gray-500">暂无数据</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full">
       <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
       <ResponsiveContainer width="100%" height={height}>
-        <AreaChart data={data}>
+        <AreaChart data={validData}>
           <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
           <XAxis 
             dataKey="date" 
@@ -148,11 +181,26 @@ export const BarChartComponent: React.FC<{
   title: string;
   height?: number;
 }> = ({ data, title, height = 300 }) => {
+  // 确保data是有效的数组
+  const validData = Array.isArray(data) ? data : [];
+
+  // 空数据处理
+  if (validData.length === 0) {
+    return (
+      <div className="w-full">
+        <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
+        <div className="flex items-center justify-center h-[${height}px] bg-gray-50 border border-gray-200 rounded-lg">
+          <p className="text-gray-500">暂无数据</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full">
       <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
       <ResponsiveContainer width="100%" height={height}>
-        <BarChart data={data}>
+        <BarChart data={validData}>
           <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
           <XAxis 
             dataKey="name" 
@@ -183,13 +231,28 @@ export const PieChartComponent: React.FC<{
 }> = ({ data, title, height = 300 }) => {
   const COLORS = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#F97316'];
   
+  // 确保data是有效的数组
+  const validData = Array.isArray(data) ? data : [];
+
+  // 空数据处理
+  if (validData.length === 0) {
+    return (
+      <div className="w-full">
+        <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
+        <div className="flex items-center justify-center h-[${height}px] bg-gray-50 border border-gray-200 rounded-lg">
+          <p className="text-gray-500">暂无数据</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full">
       <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
       <ResponsiveContainer width="100%" height={height}>
         <PieChart>
           <Pie
-            data={data}
+            data={validData}
             cx="50%"
             cy="50%"
             labelLine={false}
@@ -198,7 +261,7 @@ export const PieChartComponent: React.FC<{
             fill="#8884d8"
             dataKey="value"
           >
-            {data.map((entry, index) => (
+            {validData.map((entry, index) => (
               <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
             ))}
           </Pie>
@@ -215,11 +278,52 @@ export const RadarChartComponent: React.FC<{
   title: string;
   height?: number;
 }> = ({ data, title, height = 300 }) => {
+  // 确保data是有效的数组
+  const validData = Array.isArray(data) ? data : [];
+
+  // 空数据处理
+  if (validData.length === 0) {
+    // 创建默认的雷达图数据
+    const defaultData = [
+      { subject: '连续性', value: 0, fullMark: 30 },
+      { subject: '一致性', value: 0, fullMark: 100 },
+      { subject: '改善度', value: 0, fullMark: 100 },
+      { subject: '专注效率', value: 0, fullMark: 100 },
+      { subject: '任务完成率', value: 0, fullMark: 100 }
+    ];
+    
+    return (
+      <div className="w-full">
+        <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
+        <ResponsiveContainer width="100%" height={height}>
+          <RadarChart data={defaultData}>
+            <PolarGrid stroke="#E5E7EB" />
+            <PolarAngleAxis dataKey="subject" tick={{ fontSize: 12, fill: '#6B7280' }} />
+            <PolarRadiusAxis 
+              angle={90} 
+              domain={[0, 100]} 
+              tick={{ fontSize: 10, fill: '#6B7280' }}
+            />
+            <Radar
+              name="表现指标"
+              dataKey="value"
+              stroke="#3B82F6"
+              fill="#3B82F6"
+              fillOpacity={0.3}
+              strokeWidth={2}
+            />
+            <Tooltip formatter={(value: number) => [value.toFixed(1), '分数']} />
+          </RadarChart>
+        </ResponsiveContainer>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full">
       <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
       <ResponsiveContainer width="100%" height={height}>
-        <RadarChart data={data}>
+        <RadarChart data={validData}>
           <PolarGrid stroke="#E5E7EB" />
           <PolarAngleAxis dataKey="subject" tick={{ fontSize: 12, fill: '#6B7280' }} />
           <PolarRadiusAxis 
@@ -250,11 +354,26 @@ export const ScatterChartComponent: React.FC<{
   yAxisLabel?: string;
   height?: number;
 }> = ({ data, title, xAxisLabel = 'X轴', yAxisLabel = 'Y轴', height = 300 }) => {
+  // 确保data是有效的数组
+  const validData = Array.isArray(data) ? data : [];
+
+  // 空数据处理
+  if (validData.length === 0) {
+    return (
+      <div className="w-full">
+        <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
+        <div className="flex items-center justify-center h-[${height}px] bg-gray-50 border border-gray-200 rounded-lg">
+          <p className="text-gray-500">暂无数据</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full">
       <h3 className="text-lg font-semibold text-gray-800 mb-4">{title}</h3>
       <ResponsiveContainer width="100%" height={height}>
-        <ScatterChart data={data}>
+        <ScatterChart data={validData}>
           <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
           <XAxis 
             type="number" 

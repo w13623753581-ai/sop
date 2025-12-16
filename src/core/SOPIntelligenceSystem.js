@@ -17,6 +17,12 @@ export class SOPIntelligenceSystem extends EventEmitter {
     this.userSessions = new Map();
     this.globalContext = new Map();
     
+    // 添加AI调用频率控制
+    this.aiCallHistory = new Map();
+    
+    // 添加数据缓存
+    this.dataCache = new Map();
+    
     this.config = {
       enableMicroservices: true,
       enableAIIntegration: true,
@@ -26,10 +32,16 @@ export class SOPIntelligenceSystem extends EventEmitter {
       enableRealTimeProcessing: true,
       enableFaultTolerance: true,
       enablePerformanceMonitoring: true,
+      enableAICallThrottling: true, // 启用AI调用节流
+      enableDataCaching: true, // 启用数据缓存
       systemCheckInterval: 30000, // 30秒
       metricsRetentionTime: 24 * 60 * 60 * 1000, // 24小时
       maxUserSessions: 1000,
-      sessionTimeout: 30 * 60 * 1000 // 30分钟
+      sessionTimeout: 30 * 60 * 1000, // 30分钟
+      aiCallThrottleLimit: 10, // 每分钟最大AI调用次数
+      aiCallThrottleWindow: 60000, // 节流窗口大小（毫秒）
+      dataCacheDuration: 5 * 60 * 1000, // 数据缓存时间（5分钟）
+      maxCacheSize: 100 // 最大缓存项数量
     };
     
     this.initializeSubsystems();
@@ -454,6 +466,89 @@ export class SOPIntelligenceSystem extends EventEmitter {
     };
   }
   
+  // AI调用频率控制
+  canMakeAICall(userId) {
+    if (!this.config.enableAICallThrottling) {
+      return true;
+    }
+    
+    this.cleanupOldAICalls();
+    
+    const calls = this.aiCallHistory.get(userId) || [];
+    return calls.length < this.config.aiCallThrottleLimit;
+  }
+  
+  recordAICall(userId) {
+    if (!this.config.enableAICallThrottling) {
+      return;
+    }
+    
+    this.cleanupOldAICalls();
+    
+    const calls = this.aiCallHistory.get(userId) || [];
+    calls.push(Date.now());
+    this.aiCallHistory.set(userId, calls);
+  }
+  
+  cleanupOldAICalls() {
+    const now = Date.now();
+    const windowStart = now - this.config.aiCallThrottleWindow;
+    
+    for (const [userId, calls] of this.aiCallHistory) {
+      const filteredCalls = calls.filter(timestamp => timestamp > windowStart);
+      if (filteredCalls.length === 0) {
+        this.aiCallHistory.delete(userId);
+      } else {
+        this.aiCallHistory.set(userId, filteredCalls);
+      }
+    }
+  }
+  
+  // 数据缓存管理
+  getCachedData(key) {
+    if (!this.config.enableDataCaching) {
+      return null;
+    }
+    
+    this.cleanupExpiredCache();
+    
+    const cachedItem = this.dataCache.get(key);
+    if (cachedItem) {
+      return cachedItem.data;
+    }
+    return null;
+  }
+  
+  setCachedData(key, data) {
+    if (!this.config.enableDataCaching) {
+      return;
+    }
+    
+    this.cleanupExpiredCache();
+    
+    // 如果缓存已满，移除最早的缓存项
+    if (this.dataCache.size >= this.config.maxCacheSize) {
+      const oldestKey = this.dataCache.keys().next().value;
+      this.dataCache.delete(oldestKey);
+    }
+    
+    this.dataCache.set(key, {
+      data,
+      timestamp: Date.now()
+    });
+  }
+  
+  cleanupExpiredCache() {
+    const now = Date.now();
+    const expirationTime = this.config.dataCacheDuration;
+    
+    for (const [key, item] of this.dataCache) {
+      if (now - item.timestamp > expirationTime) {
+        this.dataCache.delete(key);
+      }
+    }
+  }
+  
   // 系统销毁
   async destroy() {
     try {
@@ -489,6 +584,8 @@ export class SOPIntelligenceSystem extends EventEmitter {
       this.systemHealth.clear();
       this.performanceMetrics.clear();
       this.globalContext.clear();
+      this.aiCallHistory.clear();
+      this.dataCache.clear();
       this.removeAllListeners();
       
       this.initialized = false;

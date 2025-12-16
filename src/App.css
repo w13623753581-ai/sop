@@ -277,6 +277,155 @@
   gap: 0.75rem;
 }
 
+/* 同步功能样式 */
+.sync-container {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.server-status, .sync-status {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-md);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: pulse 1.5s infinite;
+}
+
+/* 服务器状态样式 */
+.server-status.connected {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: var(--success-color, #10b981);
+}
+
+.server-status.connected .status-dot {
+  background-color: var(--success-color, #10b981);
+  animation: none;
+}
+
+.server-status.disconnected {
+  background-color: rgba(239, 68, 68, 0.1);
+  color: var(--error-color, #ef4444);
+}
+
+.server-status.disconnected .status-dot {
+  background-color: var(--error-color, #ef4444);
+  animation: none;
+}
+
+.server-status.connecting {
+  background-color: rgba(251, 191, 36, 0.1);
+  color: var(--warning-color, #f59e0b);
+}
+
+.server-status.connecting .status-dot {
+  background-color: var(--warning-color, #f59e0b);
+}
+
+/* 同步状态样式 */
+.sync-status.idle {
+  background-color: rgba(107, 114, 128, 0.1);
+  color: var(--text-secondary, #6b7280);
+}
+
+.sync-status.idle .status-dot {
+  background-color: var(--text-secondary, #6b7280);
+  animation: none;
+}
+
+.sync-status.syncing {
+  background-color: rgba(37, 99, 235, 0.1);
+  color: var(--primary-color, #2563eb);
+}
+
+.sync-status.syncing .status-dot {
+  background-color: var(--primary-color, #2563eb);
+}
+
+.sync-status.synced {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: var(--success-color, #10b981);
+}
+
+.sync-status.synced .status-dot {
+  background-color: var(--success-color, #10b981);
+  animation: none;
+}
+
+.sync-status.error {
+  background-color: rgba(239, 68, 68, 0.1);
+  color: var(--error-color, #ef4444);
+}
+
+.sync-status.error .status-dot {
+  background-color: var(--error-color, #ef4444);
+  animation: none;
+}
+
+/* 同步按钮样式 */
+.sync-buttons {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.sync-button {
+  background: none;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 0.375rem;
+  cursor: pointer;
+  transition: var(--transition);
+  font-size: 0.875rem;
+  width: 2rem;
+  height: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sync-button:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+  border-color: var(--border-hover);
+}
+
+.sync-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sync-button.upload:hover:not(:disabled) {
+  color: var(--success-color, #10b981);
+}
+
+.sync-button.download:hover:not(:disabled) {
+  color: var(--primary-color, #2563eb);
+}
+
+/* 脉冲动画 */
+@keyframes pulse {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
 .theme-toggle {
   background: none;
   border: 1px solid var(--border-color);

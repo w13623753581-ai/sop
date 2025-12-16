@@ -1,5 +1,6 @@
 import { EventEmitter } from '../../utils/EventEmitter.js';
-import { dataStoreCenter } from '../social/utils/DataStoreCenter.js';
+import { UnifiedDataService } from '../../core/unified/UnifiedDataService.js';
+import { getLocalStorageItem, setLocalStorageItem } from '../../services/storageService.js';
 
 export class AIChatManager extends EventEmitter {
   constructor() {
@@ -7,7 +8,7 @@ export class AIChatManager extends EventEmitter {
     this.conversations = new Map();
     this.currentModel = null;
     this.modelConfig = null;
-    this.dataStore = null;
+    this.unifiedDataService = null;
     this.initialized = false;
     this.messageHistory = [];
     this.maxHistoryLength = 100;
@@ -16,8 +17,8 @@ export class AIChatManager extends EventEmitter {
 
   async initialize() {
     try {
-      this.dataStore = dataStoreCenter;
-      await this.dataStore.waitForInitialization();
+      this.unifiedDataService = UnifiedDataService.getInstance();
+      await this.unifiedDataService.initialize();
       await this.loadConversations();
       await this.loadModels();
       this.initialized = true;
@@ -31,7 +32,9 @@ export class AIChatManager extends EventEmitter {
 
   async loadConversations() {
     try {
-      const conversationsData = await this.dataStore.get('AIChat', 'conversations');
+      // 暂时使用localStorage，等待统一数据服务支持AI数据
+      const storageKey = 'sop_aichat_conversations';
+      const conversationsData = getLocalStorageItem(storageKey);
       if (conversationsData) {
         this.conversations = new Map(Object.entries(conversationsData));
       }
@@ -42,8 +45,10 @@ export class AIChatManager extends EventEmitter {
 
   async saveConversations() {
     try {
+      // 暂时使用localStorage，等待统一数据服务支持AI数据
+      const storageKey = 'sop_aichat_conversations';
       const conversationsData = Object.fromEntries(this.conversations);
-      await this.dataStore.set('AIChat', 'conversations', conversationsData);
+      setLocalStorageItem(storageKey, conversationsData);
     } catch (error) {
       console.error('[AIChatManager] 保存对话失败:', error);
     }
@@ -51,7 +56,9 @@ export class AIChatManager extends EventEmitter {
 
   async loadModels() {
     try {
-      const modelsData = await this.dataStore.get('AIChat', 'models');
+      // 暂时使用localStorage，等待统一数据服务支持AI数据
+      const storageKey = 'sop_aichat_models';
+      const modelsData = getLocalStorageItem(storageKey);
       if (modelsData) {
         this.models = new Map(Object.entries(modelsData));
       }
@@ -62,8 +69,10 @@ export class AIChatManager extends EventEmitter {
 
   async saveModels() {
     try {
+      // 暂时使用localStorage，等待统一数据服务支持AI数据
+      const storageKey = 'sop_aichat_models';
       const modelsData = Object.fromEntries(this.models);
-      await this.dataStore.set('AIChat', 'models', modelsData);
+      setLocalStorageItem(storageKey, modelsData);
     } catch (error) {
       console.error('[AIChatManager] 保存模型失败:', error);
     }

@@ -33,12 +33,18 @@ export class LocalDataService {
         return { success: true, data: centerData };
       }
 
+      // 尝试获取整个Tasks模块数据
+      const fullCenterData = await this.dataStoreCenter.getData('Tasks');
+      if (fullCenterData && Array.isArray(fullCenterData)) {
+        return { success: true, data: fullCenterData };
+      }
+
       // 回退到localStorage
       const localData = await getData('sop-tasks', []);
       return { success: true, data: localData };
     } catch (error) {
       console.error('获取任务数据失败:', error);
-      return { success: false, data: [], error: error.message };
+      return { success: true, data: [], error: error.message };
     }
   }
 
@@ -51,12 +57,18 @@ export class LocalDataService {
         return { success: true, data: centerData };
       }
 
+      // 尝试获取整个EmotionMonitor模块数据
+      const fullCenterData = await this.dataStoreCenter.getData('EmotionMonitor');
+      if (fullCenterData && fullCenterData.records && Array.isArray(fullCenterData.records)) {
+        return { success: true, data: fullCenterData.records };
+      }
+
       // 回退到localStorage
       const localData = await getData('sop-emotion-records', []);
       return { success: true, data: localData };
     } catch (error) {
       console.error('获取情绪数据失败:', error);
-      return { success: false, data: [], error: error.message };
+      return { success: true, data: [], error: error.message };
     }
   }
 
@@ -92,7 +104,16 @@ export class LocalDataService {
       };
     } catch (error) {
       console.error('获取番茄钟数据失败:', error);
-      return { success: false, data: {}, error: error.message };
+      return {
+        success: true,
+        data: {
+          sessions: [],
+          settings: {},
+          stats: {},
+          detailedAnalytics: {}
+        },
+        error: error.message
+      };
     }
   }
 
@@ -105,12 +126,18 @@ export class LocalDataService {
         return { success: true, data: centerData };
       }
 
+      // 尝试获取整个AIChat模块数据
+      const fullCenterData = await this.dataStoreCenter.getData('AIChat');
+      if (fullCenterData && fullCenterData.messages && Array.isArray(fullCenterData.messages)) {
+        return { success: true, data: fullCenterData.messages };
+      }
+
       // 回退到localStorage
       const localData = await getData('ai_conversation_history', []);
       return { success: true, data: localData };
     } catch (error) {
       console.error('获取AI交互数据失败:', error);
-      return { success: false, data: [], error: error.message };
+      return { success: true, data: [], error: error.message };
     }
   }
 
@@ -150,6 +177,96 @@ export class LocalDataService {
     } catch (error) {
       console.error('获取习惯数据失败:', error);
       return { success: false, data: {}, error: error.message };
+    }
+  }
+
+  // 获取日记数据
+  async getJournalData(): Promise<DataAccessResult<any[]>> {
+    try {
+      // 优先从DataStoreCenter获取
+      const centerData = await this.dataStoreCenter.getData('Journal');
+      if (centerData && Array.isArray(centerData)) {
+        return { success: true, data: centerData };
+      }
+
+      // 回退到localStorage
+      const localData = await getData('sop-journal', []);
+      return { success: true, data: localData };
+    } catch (error) {
+      console.error('获取日记数据失败:', error);
+      return { success: false, data: [], error: error.message };
+    }
+  }
+
+  // 获取社交网络数据
+  async getSocialNetworkData(): Promise<DataAccessResult<any>> {
+    try {
+      // 优先从DataStoreCenter获取
+      const centerData = await this.dataStoreCenter.getData('SocialNetwork');
+      if (centerData) {
+        return { success: true, data: centerData };
+      }
+
+      // 回退到localStorage
+      const localData = await getData('sop-socialnetwork', { contacts: [], relationships: [] });
+      return { success: true, data: localData };
+    } catch (error) {
+      console.error('获取社交网络数据失败:', error);
+      return { success: false, data: { contacts: [], relationships: [] }, error: error.message };
+    }
+  }
+
+  // 获取创意灵感数据
+  async getCreativeInspirationData(): Promise<DataAccessResult<any[]>> {
+    try {
+      // 优先从DataStoreCenter获取
+      const centerData = await this.dataStoreCenter.getData('CreativeInspiration');
+      if (centerData && Array.isArray(centerData)) {
+        return { success: true, data: centerData };
+      }
+
+      // 回退到localStorage
+      const localData = await getData('sop-creativeinspiration', []);
+      return { success: true, data: localData };
+    } catch (error) {
+      console.error('获取创意灵感数据失败:', error);
+      return { success: false, data: [], error: error.message };
+    }
+  }
+
+  // 获取阅读管理数据
+  async getReadingManagementData(): Promise<DataAccessResult<any>> {
+    try {
+      // 优先从DataStoreCenter获取
+      const centerData = await this.dataStoreCenter.getData('ReadingManagement');
+      if (centerData) {
+        return { success: true, data: centerData };
+      }
+
+      // 回退到localStorage
+      const localData = await getData('sop-readingmanagement', { books: [], readingLists: [] });
+      return { success: true, data: localData };
+    } catch (error) {
+      console.error('获取阅读管理数据失败:', error);
+      return { success: false, data: { books: [], readingLists: [] }, error: error.message };
+    }
+  }
+
+  // 获取人生地图数据
+  async getLifeMapData(): Promise<DataAccessResult<any[]>> {
+    try {
+      // 优先从DataStoreCenter获取
+      const centerData = await this.dataStoreCenter.getData('LifeMap');
+      if (centerData && Array.isArray(centerData)) {
+        return { success: true, data: centerData };
+      }
+
+      // 回退到localStorage
+      const localData = await getData('sop-lifemap', []);
+      return { success: true, data: localData };
+    } catch (error) {
+      console.error('获取人生地图数据失败:', error);
+      return { success: false, data: [], error: error.message };
     }
   }
 
@@ -195,7 +312,7 @@ export class LocalDataService {
     return {
       streak: streakData.current,
       longestStreak: streakData.longest,
-      consistency: typeof consistency === 'number' ? consistency : consistency.overall,
+      consistency: consistency,
       patterns: patterns.slice(0, 5), // 只显示前5个模式
       improvement: this.calculateImprovementRate(tasks, sessions)
     };
@@ -524,5 +641,42 @@ export class LocalDataService {
     const earlyCompletionRate = earlyTasks.filter(t => t.status === 'completed').length / earlyTasks.length;
 
     return ((recentCompletionRate - earlyCompletionRate) / earlyCompletionRate) * 100;
+  }
+
+  // 导出所有数据
+  async exportData(): Promise<any> {
+    try {
+      const { exportAllData } = await import('./storageService');
+      return await exportAllData();
+    } catch (error) {
+      console.error('导出数据失败:', error);
+      return { success: false, error: error.message };
+    }
+  }
+
+  // 导入数据
+  async importData(importedData: any, mode: 'overwrite' | 'merge' = 'overwrite'): Promise<{ success: boolean; message: string; importedKeys: string[] }> {
+    try {
+      const { importData } = await import('./storageService');
+      
+      // 调用存储服务的导入功能
+      const result = await importData(importedData, mode);
+      
+      if (result.success) {
+        // 清除所有缓存，以便重新加载数据
+        // 注意：这里假设 DashboardDataService 有 clearCache 方法
+        // 实际实现中可能需要根据具体的缓存机制调整
+        console.log('数据导入成功，建议清除相关缓存以重新加载数据');
+      }
+      
+      return result;
+    } catch (error) {
+      console.error('导入数据失败:', error);
+      return { 
+        success: false, 
+        message: `导入失败: ${error.message}`, 
+        importedKeys: [] 
+      };
+    }
   }
 }

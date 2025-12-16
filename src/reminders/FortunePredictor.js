@@ -3,6 +3,8 @@
  * 提供每日运势、周运势、月运势等预测功能
  */
 
+import errorHandler from '../core/ErrorHandler';
+
 export class FortunePredictor {
   constructor() {
     this.fortuneTypes = {
@@ -48,9 +50,9 @@ export class FortunePredictor {
       await this.initializeFortuneData();
       
       this.isInitialized = true;
-      console.log('[FortunePredictor] 运势预测器初始化完成');
+      errorHandler.info('运势预测器初始化完成', {}, 'fortune_predictor');
     } catch (error) {
-      console.error('[FortunePredictor] 初始化失败:', error);
+      errorHandler.handle(error, { component: 'FortunePredictor', method: 'initialize' });
       throw error;
     }
   }
@@ -80,7 +82,7 @@ export class FortunePredictor {
         }
       });
     } catch (error) {
-      console.error('[FortunePredictor] 加载用户档案失败:', error);
+      errorHandler.handle(error, { component: 'FortunePredictor', method: 'loadUserProfiles' });
     }
   }
 
@@ -90,7 +92,7 @@ export class FortunePredictor {
   async initializeFortuneData() {
     // 这里应该从外部API或数据源加载运势数据
     // 简化实现，使用模拟数据
-    console.log('[FortunePredictor] 运势数据初始化完成');
+    errorHandler.debug('运势数据初始化完成', {}, 'fortune_predictor');
   }
 
   /**
@@ -630,7 +632,7 @@ export class FortunePredictor {
     this.userProfiles.set(userId, profile);
     
     // 这里应该保存到数据存储中
-    console.log(`[FortunePredictor] 用户档案已更新: ${userId}`);
+    errorHandler.debug(`用户档案已更新: ${userId}`, {}, 'fortune_predictor');
   }
 
   /**
@@ -651,6 +653,6 @@ export class FortunePredictor {
     this.userProfiles.clear();
     this.isInitialized = false;
     
-    console.log('[FortunePredictor] 运势预测器已销毁');
+    errorHandler.info('运势预测器已销毁', {}, 'fortune_predictor');
   }
 }

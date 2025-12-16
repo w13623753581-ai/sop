@@ -1,0 +1,743 @@
+{% extends 'layout.html' %}
+
+{% block content %}
+<h1 class="mb-4">
+    <i class="fa fa-history"></i> 操作日志
+</h1>
+
+<div class="card mb-4">
+    <div class="card-header bg-primary text-white">
+        <i class="fa fa-history"></i> 系统日志记录
+    </div>
+    <div class="card-body">
+        <!-- 日志过滤 -->
+        <div class="row mb-4">
+            <div class="col-md-2">
+                <div class="mb-3">
+                    <label for="logLevel" class="form-label">日志级别</label>
+                    <select class="form-select" id="logLevel" value="{{ level }}">
+                        <option value="all" {% if level == 'all' %}selected{% endif %}>所有级别</option>
+                        <option value="INFO" {% if level == 'INFO' %}selected{% endif %}>INFO</option>
+                        <option value="WARN" {% if level == 'WARN' %}selected{% endif %}>WARN</option>
+                        <option value="ERROR" {% if level == 'ERROR' %}selected{% endif %}>ERROR</option>
+                        <option value="DEBUG" {% if level == 'DEBUG' %}selected{% endif %}>DEBUG</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="mb-3">
+                    <label for="operationType" class="form-label">操作类型</label>
+                    <select class="form-select" id="operationType" value="{{ operation }}">
+                        <option value="all" {% if operation == 'all' %}selected{% endif %}>所有操作</option>
+                        <option value="GET" {% if operation == 'GET' %}selected{% endif %}>GET</option>
+                        <option value="POST" {% if operation == 'POST' %}selected{% endif %}>POST</option>
+                        <option value="PUT" {% if operation == 'PUT' %}selected{% endif %}>PUT</option>
+                        <option value="DELETE" {% if operation == 'DELETE' %}selected{% endif %}>DELETE</option>
+                        <option value="LOGIN" {% if operation == 'LOGIN' %}selected{% endif %}>登录</option>
+                        <option value="LOGOUT" {% if operation == 'LOGOUT' %}selected{% endif %}>登出</option>
+                        <option value="REGISTER" {% if operation == 'REGISTER' %}selected{% endif %}>注册</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col-md-2">
+                <div class="mb-3">
+                    <label for="userId" class="form-label">用户ID</label>
+                    <input type="text" class="form-control" id="userId" placeholder="输入用户ID" value="{{ user_id }}">
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="mb-3 d-flex align-items-end">
+                    <button class="btn btn-primary me-2" id="searchBtn">
+                        <i class="fa fa-search"></i> 搜索
+                    </button>
+                    <button class="btn btn-secondary" id="resetBtn">
+                        <i class="fa fa-refresh"></i> 重置
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 日志列表 -->
+        {% if logs %}
+            <div class="table-responsive">
+                <table class="table table-striped table-bordered">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>时间</th>
+                            <th>级别</th>
+                            <th>操作</th>
+                            <th>同步方向</th>
+                            <th>模块</th>
+                            <th>用户</th>
+                            <th>结果</th>
+                            <th>描述</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in logs %}
+                            <tr>
+                                <td>{{ log.timestamp | timestamp_to_datetime }}</td>
+                                <td>
+                                    {% if log.level == 'INFO' %}
+                                        <span class="badge bg-info">{{ log.level }}</span>
+                                    {% elif log.level == 'WARN' %}
+                                        <span class="badge bg-warning">{{ log.level }}</span>
+                                    {% elif log.level == 'ERROR' %}
+                                        <span class="badge bg-danger">{{ log.level }}</span>
+                                    {% elif log.level == 'DEBUG' %}
+                                        <span class="badge bg-secondary">{{ log.level }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ log.operation }}</td>
+                                <td>
+                                    {% if log.syncDirection %}
+                                        {% if log.syncDirection == '从服务器同步' %}
+                                            <span class="badge bg-primary">{{ log.syncDirection }}</span>
+                                        {% elif log.syncDirection == '同步到服务器' %}
+                                            <span class="badge bg-success">{{ log.syncDirection }}</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">{{ log.syncDirection }}</span>
+                                        {% endif %}
+                                    {% else %}
+                                        {% if log.operation == 'GET' %}
+                                            <span class="badge bg-primary">从服务器同步</span>
+                                        {% elif log.operation in ['POST', 'PUT', 'PATCH'] %}
+                                            <span class="badge bg-success">同步到服务器</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">未知</span>
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if log.module and log.module != '其他' %}
+                                        <span class="badge bg-info">{{ log.module }}</span>
+                                    {% else %}
+                                        {% if log.request and log.request.path %}
+                                            {% if log.request.path.startswith('/api/data') %}
+                                                <span class="badge bg-info">数据模块</span>
+                                            {% elif log.request.path.startswith('/api/auth') %}
+                                                <span class="badge bg-info">认证模块</span>
+                                            {% elif log.request.path == '/health' %}
+                                                <span class="badge bg-info">健康检查</span>
+                                            {% elif log.request.path.startswith('/api') %}
+                                                <span class="badge bg-info">API模块</span>
+                                            {% else %}
+                                                <span class="badge bg-info">其他</span>
+                                            {% endif %}
+                                        {% else %}
+                                            <span class="badge bg-info">其他</span>
+                                        {% endif %}
+                                    {% endif %}
+                                </td>
+                                <td>{{ log.username or '未知' }}</td>
+                                <td>
+                                    {% if log.result == 'success' %}
+                                        <span class="badge bg-success">{{ log.result }}</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">{{ log.result }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {{ log.description }}
+                                    {% if log.request and log.request.body %}
+                                        {% if log.request.body.data %}
+                                            {% for key, value in log.request.body.data.items() %}
+                                                {% if value is iterable and value is not string %}
+                                                    <br><span class="text-muted small">同步了 {{ value | length }} 条 {{ key }}</span>
+                                                {% else %}
+                                                    <br><span class="text-muted small">{{ key }}: {{ value }}</span>
+                                                {% endif %}
+                                            {% endfor %}
+                                        {% endif %}
+                                    {% endif %}
+                                    {% if log.columns and log.columns|length > 0 %}
+                                        <br><span class="text-muted small">数据列: {{ log.columns | join(', ') }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <!-- 详情按钮 -->
+                                    <button class="btn btn-sm btn-info" type="button" onclick="loadLogDetails('{{ log.id }}')">
+                                        <i class="fa fa-eye"></i> 详情
+                                    </button>
+                                    
+                                    <!-- 下载按钮 -->
+                                    <a href="{{ url_for('download_log', log_id=log.id) }}" class="btn btn-sm btn-primary ms-1" title="下载完整日志数据">
+                                        <i class="fa fa-download"></i> 下载
+                                    </a>
+                                    
+                                    <!-- 日志详情加载指示器 -->
+                                    <div id="log-loading-{{ log.id }}" class="mt-2 d-none">
+                                        <div class="d-flex justify-content-center">
+                                            <div class="spinner-border" role="status">
+                                                <span class="visually-hidden">加载中...</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- 日志详情面板 -->
+                                    <div id="log-details-{{ log.id }}" class="mt-2"></div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- 分页控件 -->
+            <nav aria-label="Page navigation">
+                <ul class="pagination justify-content-center">
+                    {% set total_pages = (total_logs + per_page - 1) // per_page %}
+                    
+                    <!-- 上一页 -->
+                    <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('logs', page=page-1, per_page=per_page, level=level, operation=operation, user_id=user_id) }}" aria-label="Previous">
+                            <span aria-hidden="true">&laquo;</span>
+                        </a>
+                    </li>
+                    
+                    <!-- 页码 -->
+                    {% for i in range(1, total_pages + 1) %}
+                        {% if i == page %}
+                            <li class="page-item active"><a class="page-link" href="#">{{ i }}</a></li>
+                        {% else %}
+                            <li class="page-item"><a class="page-link" href="{{ url_for('logs', page=i, per_page=per_page, level=level, operation=operation, user_id=user_id) }}">{{ i }}</a></li>
+                        {% endif %}
+                    {% endfor %}
+                    
+                    <!-- 下一页 -->
+                    <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                        <a class="page-link" href="{{ url_for('logs', page=page+1, per_page=per_page, level=level, operation=operation, user_id=user_id) }}" aria-label="Next">
+                            <span aria-hidden="true">&raquo;</span>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        {% else %}
+            <div class="alert alert-warning" role="alert">
+                <i class="fa fa-exclamation-triangle"></i> 当前没有日志记录
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+    /* JSON高亮样式 */
+    .json-key {
+        color: #9CDCFE;
+    }
+    .json-string {
+        color: #CE9178;
+    }
+    .json-number {
+        color: #B5CEA8;
+    }
+    .json-boolean {
+        color: #569CD6;
+    }
+    .json-null {
+        color: #569CD6;
+    }
+    .json-bracket {
+        color: #D4D4D4;
+    }
+    .json-punctuation {
+        color: #D4D4D4;
+    }
+    .collapse-btn {
+        position: absolute;
+        top: 5px;
+        right: 5px;
+        background: rgba(0, 0, 0, 0.5);
+        color: white;
+        border: none;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 12px;
+        padding: 2px 6px;
+    }
+    .collapse-btn:hover {
+        background: rgba(0, 0, 0, 0.7);
+    }
+    pre.json-highlight {
+        background-color: #1E1E1E;
+        color: #D4D4D4;
+        padding: 10px;
+        border-radius: 5px;
+        overflow-x: auto;
+        position: relative;
+        font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+</style>
+
+<script>
+    // 懒加载日志详情
+    function loadLogDetails(logId) {
+        const detailsContainer = document.getElementById(`log-details-${logId}`);
+        const loadingIndicator = document.getElementById(`log-loading-${logId}`);
+        
+        // 如果已经加载过，直接显示/隐藏
+        if (detailsContainer.innerHTML) {
+            detailsContainer.classList.toggle('d-none');
+            return;
+        }
+        
+        // 显示加载指示器
+        loadingIndicator.classList.remove('d-none');
+        
+        // 通过AJAX请求获取日志详情
+        fetch(`/api/log/${logId}`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error('日志不存在');
+                }
+                return response.json();
+            })
+            .then(log => {
+                // 生成日志详情HTML
+                const html = generateLogDetails(log);
+                detailsContainer.innerHTML = html;
+                
+                // 高亮JSON内容
+                highlightJSONInElement(detailsContainer);
+            })
+            .catch(error => {
+                detailsContainer.innerHTML = `<div class="alert alert-danger mt-2">${error.message}</div>`;
+            })
+            .finally(() => {
+                // 隐藏加载指示器
+                loadingIndicator.classList.add('d-none');
+            });
+    }
+    
+    // 生成日志详情HTML
+    function generateLogDetails(log) {
+        let html = `
+            <div class="card card-body bg-light">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6><strong>日志详情</strong></h6>
+                    <div>
+                        <a href="${window.location.origin}/download_log/${log.id}?format=json" class="btn btn-xs btn-secondary me-1" title="下载JSON格式">
+                            <i class="fa fa-file-code-o"></i> JSON
+                        </a>
+                        <a href="${window.location.origin}/download_log/${log.id}?format=text" class="btn btn-xs btn-secondary" title="下载文本格式">
+                            <i class="fa fa-file-text-o"></i> 文本
+                        </a>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <!-- 基本信息 -->
+                    <div class="col-md-6">
+                        <p><strong>ID:</strong> ${log.id}</p>
+                        <p><strong>IP:</strong> ${log.ip || '未知'}</p>
+                        <p><strong>用户代理:</strong> ${log.userAgent || '未知'}</p>
+                        <p><strong>耗时:</strong> ${log.duration} ms</p>
+                        <p><strong>操作类型:</strong> 
+                            <span class="badge bg-primary">${log.operation}</span>
+                        </p>
+                        <p><strong>日志级别:</strong> 
+                            ${getLevelBadge(log.level)}
+                        </p>
+                        <p><strong>同步方向:</strong> 
+                            ${getSyncDirectionBadge(log.syncDirection, log.operation)}
+                        </p>
+                        <p><strong>模块:</strong> 
+                            ${getModuleBadge(log.module, log.request)}
+                        </p>
+                        <p><strong>结果:</strong> 
+                            ${log.result == 'success' ? '<span class="badge bg-success">成功</span>' : '<span class="badge bg-danger">失败</span>'}
+                        </p>
+                        ${log.errorMessage ? `<p class="text-danger"><strong>错误信息:</strong> ${log.errorMessage}</p>` : ''}
+                    </div>
+                    
+                    <!-- 同步数据统计 -->
+                    <div class="col-md-6">
+                        <h6><strong>同步数据统计</strong></h6>
+                        ${(() => {
+                            // 查找同步数据
+                            let syncData = null;
+                            
+                            // 优先检查请求体中的数据（POST请求）
+                            if (log.request && log.request.body) {
+                                if (log.request.body.data) {
+                                    syncData = log.request.body.data;
+                                } else if (log.request.body && typeof log.request.body === 'object') {
+                                    syncData = log.request.body;
+                                }
+                            }
+                            
+                            // 检查响应数据（GET请求）
+                            if (!syncData && log.response && log.response.data) {
+                                if (log.response.data.data) {
+                                    syncData = log.response.data.data;
+                                } else if (log.response.data && typeof log.response.data === 'object') {
+                                    syncData = log.response.data;
+                                }
+                            }
+                            
+                            // 检查响应数据中的其他位置
+                            if (!syncData && log.response && log.response.body) {
+                                if (log.response.body.data) {
+                                    syncData = log.response.body.data;
+                                } else if (log.response.body && typeof log.response.body === 'object') {
+                                    syncData = log.response.body;
+                                }
+                            }
+                            
+                            // 处理同步数据
+                            if (syncData && typeof syncData === 'object') {
+                                // 跳过一些特定的字段，如success、message、timestamp等
+                                const skipFields = ['success', 'message', 'timestamp', 'lastUpdated', 'deletedKeys'];
+                                const filteredSyncData = {};
+                                
+                                // 过滤掉不需要的字段
+                                for (const [key, value] of Object.entries(syncData)) {
+                                    if (!skipFields.includes(key)) {
+                                        filteredSyncData[key] = value;
+                                    }
+                                }
+                                
+                                // 如果过滤后还有数据，显示同步数据统计
+                                if (Object.keys(filteredSyncData).length > 0) {
+                                    return `<ul class="list-group">${Object.entries(filteredSyncData).map(([key, value]) => `
+                                        <li class="list-group-item">
+                                            <strong>${key}:</strong>
+                                            ${Array.isArray(value) ? `${value.length} 条记录` : 
+                                              (typeof value === 'object' ? `${JSON.stringify(value)}` : value)}
+                                        </li>
+                                    `).join('')}</ul>`;
+                                }
+                            }
+                            
+                            // 无同步数据
+                            return '<p class="text-muted">无同步数据</p>';
+                        })()}
+                    </div>
+                </div>
+                
+                <!-- 请求数据 -->
+                ${log.request ? `
+                    <div class="mt-4">
+                        <h6><strong>请求数据</strong></h6>
+                        <pre class="json-highlight">${log.request.method} ${log.request.path}</pre>
+                        
+                        <!-- GET参数 -->
+                        ${log.request.query && Object.keys(log.request.query).length > 0 ? `
+                            <p><strong>GET参数:</strong></p>
+                            <pre class="json-highlight">${JSON.stringify(log.request.query, null, 2)}</pre>
+                        ` : ''}
+                        
+                        <!-- POST请求体数据（同步到服务器的数据） -->
+                        ${log.request.body ? `
+                            <div class="mt-3">
+                                <h6 class="font-weight-bold text-success">
+                                    <i class="fa fa-upload"></i> 同步到服务器的数据
+                                </h6>
+                                <div class="card bg-dark text-light p-3 rounded">
+                                    <pre class="json-highlight m-0">${JSON.stringify(log.request.body, null, 2)}</pre>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                ` : ''}
+                
+                <!-- 响应信息 -->
+                ${log.response ? `
+                    <div class="mt-4">
+                        <h6><strong>响应信息</strong></h6>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div>
+                                <p class="mb-1"><strong>状态码:</strong> ${log.response.statusCode}</p>
+                                <p class="mb-0"><strong>响应大小:</strong> ${log.response.size} bytes</p>
+                            </div>
+                        </div>
+                        
+                        <!-- 响应数据（从服务器拉下来的数据） -->
+                        ${log.response.data ? `
+                            <div class="mt-3">
+                                <h6 class="font-weight-bold text-primary">
+                                    <i class="fa fa-download"></i> 从服务器拉下来的数据
+                                </h6>
+                                <div class="card bg-dark text-light p-3 rounded">
+                                    <pre class="json-highlight m-0">${JSON.stringify(log.response.data, null, 2)}</pre>
+                                </div>
+                            </div>
+                        ` : ''}
+                        
+                        <!-- 直接显示响应体（如果有） -->
+                        ${log.response.body ? `
+                            <div class="mt-3">
+                                <h6 class="font-weight-bold text-primary">
+                                    <i class="fa fa-download"></i> 从服务器拉下来的数据
+                                </h6>
+                                <div class="card bg-dark text-light p-3 rounded">
+                                    <pre class="json-highlight m-0">${JSON.stringify(log.response.body, null, 2)}</pre>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                ` : ''}
+                
+                <!-- 简化的同步数据统计 -->
+                ${(() => {
+                    // 查找同步数据
+                    let syncData = null;
+                    let dataType = '';
+                    
+                    // 优先检查请求体中的数据（POST请求）
+                    if (log.request && log.request.body) {
+                        syncData = log.request.body;
+                        dataType = '同步到服务器的数据';
+                    }
+                    
+                    // 检查响应数据（GET请求）
+                    if (!syncData && log.response && log.response.data) {
+                        syncData = log.response.data;
+                        dataType = '从服务器拉下来的数据';
+                    }
+                    
+                    // 检查响应数据中的其他位置
+                    if (!syncData && log.response && log.response.body) {
+                        syncData = log.response.body;
+                        dataType = '从服务器拉下来的数据';
+                    }
+                    
+                    // 处理同步数据
+                    if (syncData && typeof syncData === 'object') {
+                        // 计算记录数量
+                        let recordCount = 0;
+                        if (log.request && log.request.body && log.request.body.data) {
+                            const data = log.request.body.data;
+                            if (Array.isArray(data)) {
+                                recordCount = data.length;
+                            } else if (typeof data === 'object') {
+                                recordCount = Object.keys(data).length;
+                            }
+                        } else if (log.response && log.response.data && log.response.data.data) {
+                            const data = log.response.data.data;
+                            if (Array.isArray(data)) {
+                                recordCount = data.length;
+                            } else if (typeof data === 'object') {
+                                recordCount = Object.keys(data).length;
+                            }
+                        }
+                        
+                        if (recordCount > 0) {
+                            return `<div class="mt-4">
+                                <div class="alert alert-info">
+                                    <strong>${dataType}:</strong> 共 ${recordCount} 条记录
+                                </div>
+                            </div>`;
+                        }
+                    }
+                    
+                    return '';
+                })()}
+            </div>
+        `;
+        
+        return html;
+    }
+    
+    // 获取日志级别徽章
+    function getLevelBadge(level) {
+        switch(level) {
+            case 'INFO':
+                return '<span class="badge bg-info">INFO</span>';
+            case 'WARN':
+                return '<span class="badge bg-warning">WARN</span>';
+            case 'ERROR':
+                return '<span class="badge bg-danger">ERROR</span>';
+            case 'DEBUG':
+                return '<span class="badge bg-secondary">DEBUG</span>';
+            default:
+                return `<span class="badge bg-secondary">${level}</span>`;
+        }
+    }
+    
+    // 获取同步方向徽章
+    function getSyncDirectionBadge(syncDirection, operation) {
+        if (syncDirection) {
+            if (syncDirection == '从服务器同步') {
+                return '<span class="badge bg-primary">从服务器同步</span>';
+            } else if (syncDirection == '同步到服务器') {
+                return '<span class="badge bg-success">同步到服务器</span>';
+            } else {
+                return `<span class="badge bg-secondary">${syncDirection}</span>`;
+            }
+        } else {
+            if (operation == 'GET') {
+                return '<span class="badge bg-primary">从服务器同步</span>';
+            } else if (['POST', 'PUT', 'PATCH'].includes(operation)) {
+                return '<span class="badge bg-success">同步到服务器</span>';
+            } else {
+                return '<span class="badge bg-secondary">未知</span>';
+            }
+        }
+    }
+    
+    // 获取模块徽章
+    function getModuleBadge(module, request) {
+        if (module && module != '其他') {
+            return `<span class="badge bg-info">${module}</span>`;
+        } else if (request && request.path) {
+            if (request.path.startsWith('/api/data')) {
+                return '<span class="badge bg-info">数据模块</span>';
+            } else if (request.path.startsWith('/api/auth')) {
+                return '<span class="badge bg-info">认证模块</span>';
+            } else if (request.path == '/health') {
+                return '<span class="badge bg-info">健康检查</span>';
+            } else if (request.path.startsWith('/api')) {
+                return '<span class="badge bg-info">API模块</span>';
+            } else {
+                return '<span class="badge bg-info">其他</span>';
+            }
+        } else {
+            return '<span class="badge bg-info">其他</span>';
+        }
+    }
+    
+    // JSON语法高亮功能 - 只高亮指定元素内的JSON
+    function highlightJSONInElement(element) {
+        const preElements = element.querySelectorAll('.json-highlight');
+        
+        preElements.forEach(pre => {
+            // 保存原始内容
+            const originalContent = pre.textContent;
+            
+            try {
+                // 解析JSON，然后重新格式化
+                const jsonObj = JSON.parse(originalContent);
+                const formattedJSON = JSON.stringify(jsonObj, null, 2);
+                
+                // 分割内容并高亮
+                let highlighted = formattedJSON
+                    // 高亮键
+                    .replace(/"([^"]+)":/g, '<span class="json-key">"$1":</span>')
+                    // 高亮字符串
+                    .replace(/:"([^"]+)"/g, ': <span class="json-string">"$1"</span>')
+                    // 高亮数字
+                    .replace(/:\s*(-?\d+)/g, ': <span class="json-number">$1</span>')
+                    // 高亮布尔值
+                    .replace(/:\s*(true|false)/g, ': <span class="json-boolean">$1</span>')
+                    // 高亮null
+                    .replace(/:\s*(null)/g, ': <span class="json-null">$1</span>')
+                    // 高亮括号
+                    .replace(/([{}\[\]])/g, '<span class="json-bracket">$1</span>')
+                    // 高亮逗号和冒号
+                    .replace(/([,:])/g, '<span class="json-punctuation">$1</span>');
+                
+                // 设置HTML内容
+                pre.innerHTML = highlighted;
+                
+                // 添加折叠按钮
+                const collapseBtn = document.createElement('button');
+                collapseBtn.className = 'collapse-btn';
+                collapseBtn.innerHTML = '−';
+                collapseBtn.onclick = function() {
+                    toggleCollapse(pre);
+                };
+                pre.appendChild(collapseBtn);
+                
+                // 标记为已高亮
+                pre.dataset.highlighted = 'true';
+            } catch (e) {
+                // 如果不是JSON，保持原样
+                pre.textContent = originalContent;
+            }
+        });
+    }
+    
+    // 折叠/展开功能
+    function toggleCollapse(pre) {
+        const collapseBtn = pre.querySelector('.collapse-btn');
+        let isCollapsed = pre.dataset.collapsed === 'true';
+        
+        if (isCollapsed) {
+            // 展开
+            pre.dataset.collapsed = 'false';
+            collapseBtn.innerHTML = '−';
+            // 重新高亮JSON
+            const content = pre.textContent;
+            pre.textContent = content;
+            highlightJSONInElement(pre.parentElement);
+        } else {
+            // 折叠
+            pre.dataset.collapsed = 'true';
+            collapseBtn.innerHTML = '+';
+            
+            // 保存原始内容
+            const originalContent = pre.textContent;
+            
+            try {
+                // 解析JSON，只显示一级结构
+                const jsonObj = JSON.parse(originalContent);
+                let collapsedContent = '';
+                
+                if (Array.isArray(jsonObj)) {
+                    collapsedContent = `[ ... ${jsonObj.length} items ]`;
+                } else if (typeof jsonObj === 'object' && jsonObj !== null) {
+                    const keys = Object.keys(jsonObj);
+                    collapsedContent = `{ ... ${keys.length} keys }`;
+                }
+                
+                if (collapsedContent) {
+                    pre.innerHTML = `<span class="json-punctuation">${collapsedContent}</span>`;
+                    pre.appendChild(collapseBtn);
+                }
+            } catch (e) {
+                // 如果不是JSON，保持原样
+                pre.textContent = originalContent;
+                pre.appendChild(collapseBtn);
+            }
+        }
+    }
+    
+    // 日志过滤功能
+    function applyFilters() {
+        const logLevel = document.getElementById('logLevel').value;
+        const operationType = document.getElementById('operationType').value;
+        const userId = document.getElementById('userId').value;
+        
+        // 构建查询字符串
+        const queryParams = new URLSearchParams();
+        if (logLevel !== 'all') queryParams.append('level', logLevel);
+        if (operationType !== 'all') queryParams.append('operation', operationType);
+        if (userId) queryParams.append('user_id', userId);
+        
+        // 跳转到过滤后的日志页面
+        window.location.href = `/logs?${queryParams.toString()}`;
+    }
+    
+    // 重置过滤条件
+    function resetFilters() {
+        document.getElementById('logLevel').value = 'all';
+        document.getElementById('operationType').value = 'all';
+        document.getElementById('userId').value = '';
+        window.location.href = '/logs';
+    }
+    
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        // 添加搜索按钮事件
+        document.getElementById('searchBtn').addEventListener('click', applyFilters);
+        
+        // 添加重置按钮事件
+        document.getElementById('resetBtn').addEventListener('click', resetFilters);
+        
+        // 添加回车键搜索支持
+        document.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                applyFilters();
+            }
+        });
+        
+        console.log('日志过滤功能已初始化');
+    });
+</script>
+{% endblock %}
