@@ -1,0 +1,68 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Large files
+offline/
+
+# Install and deployment files
+install/
+node/
+tools/
+安装程序构建说明.md
+部署说明.md
+快速部署指南.md
+快速启动服务器_增强版_修复4.bat
+快速启动服务器_增强版_修复4.py
+一键安装_本地资源版.py
+
+# IDE and local files
+.trae/
+统一产品文档.md
+sidebar-collapse-implementation.md
+sidebar-collapse-test.md
+test-markdown.html
+requirements.txt
+
+# Data files
+data/
+
+# AI debug logs
+ai-debug-logs-*.json
+
+# Example and test files
+export-example.json
+curl-response.txt
+
+# Clean logs script output
+clean_old_logs.py
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+/generated/prisma
+
+# Electron build files
+dist-electron/

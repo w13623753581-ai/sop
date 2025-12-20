@@ -1,0 +1,310 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Define enum types
+enum TaskPriority {
+  low
+  medium
+  high
+  urgent
+}
+
+enum TaskStatus {
+  pending
+  in_progress
+  completed
+  cancelled
+}
+
+enum CourseStatus {
+  not_started
+  in_progress
+  completed
+}
+
+enum AttendanceType {
+  present
+  absent
+  late
+}
+
+enum PomodoroMode {
+  work
+  shortBreak
+  longBreak
+}
+
+enum MessageRole {
+  user
+  assistant
+  system
+}
+
+// Define models
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationships
+  tasks            Task[]
+  calendarEvents   CalendarEvent[]
+  pomodoroSessions PomodoroSession[]
+  pomodoroSettings PomodoroSettings?
+  courses          Course[]
+  aiConversations  AIConversation[]
+}
+
+model Task {
+  id              String       @id @default(cuid())
+  title           String
+  description     String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  category        String
+  tags            String[]     @default([])
+  userId          String
+  priority        TaskPriority
+  status          TaskStatus
+  dueDate         String?
+  estimatedTime   Int          @default(0)
+  actualTime      Int          @default(0)
+  completedAt     DateTime?
+  isCalendarEvent Boolean      @default(false)
+  startDate       String?
+  endDate         String?
+  allDay          Boolean      @default(false)
+  color           String?
+  location        String?
+  attendees       String[]     @default([])
+  reminderMinutes Int?
+  recurrence      Json?
+  parentId        String?
+  isExpanded      Boolean      @default(true)
+  level           Int          @default(0)
+  progress        Int          @default(0)
+  pomodoros       Int          @default(0)
+  projectId       String?
+  reminders       Json[]       @default([])
+  repeat          String?
+  isToday         Boolean      @default(false)
+
+  // Relationships
+  user             User              @relation(fields: [userId], references: [id])
+  parent           Task?             @relation("ParentTask", fields: [parentId], references: [id])
+  subtasks         Task[]            @relation("ParentTask")
+  pomodoroSessions PomodoroSession[]
+  calendarEvents   CalendarEvent[]
+
+  @@index([userId])
+  @@index([parentId])
+}
+
+model CalendarEvent {
+  id              String   @id @default(cuid())
+  title           String
+  description     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  category        String
+  tags            String[] @default([])
+  userId          String
+  startDate       String
+  endDate         String
+  allDay          Boolean
+  color           String
+  location        String?
+  attendees       String[] @default([])
+  reminderMinutes Int?
+  recurrence      Json?
+  relatedTaskId   String?
+
+  // Relationships
+  user        User  @relation(fields: [userId], references: [id])
+  relatedTask Task? @relation(fields: [relatedTaskId], references: [id])
+
+  @@index([userId])
+  @@index([relatedTaskId])
+}
+
+model PomodoroSession {
+  id        String       @id @default(cuid())
+  startTime Int
+  endTime   Int
+  duration  Int
+  mode      PomodoroMode
+  taskId    String?
+  completed Boolean      @default(false)
+  notes     String?
+  userId    String
+
+  // Relationships
+  task Task? @relation(fields: [taskId], references: [id])
+  user User  @relation(fields: [userId], references: [id])
+
+  @@index([taskId])
+  @@index([userId])
+}
+
+model PomodoroSettings {
+  id                   String  @id @default(cuid())
+  userId               String  @unique
+  workDuration         Int     @default(25)
+  shortBreak           Int     @default(5)
+  longBreak            Int     @default(15)
+  longBreakInterval    Int     @default(4)
+  autoStartBreaks      Boolean @default(true)
+  autoStartWork        Boolean @default(false)
+  autoStartPomodoros   Boolean @default(false)
+  soundEnabled         Boolean @default(true)
+  notificationsEnabled Boolean @default(true)
+  soundVolume          Int     @default(70)
+
+  // Relationships
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Course {
+  id             String       @id @default(cuid())
+  name           String
+  totalHours     Int
+  usedHours      Int          @default(0)
+  remainingHours Int          @default(0)
+  status         CourseStatus @default(not_started)
+  price          Float
+  externalLink   String
+  teachingPlanId String?      @unique
+  createdAt      Int
+  updatedAt      Int
+
+  // Relationships
+  teachingPlan    TeachingPlan?      @relation(fields: [teachingPlanId], references: [id])
+  attendances     CourseAttendance[]
+  extraHours      ExtraCourseHour[]
+  classProgresses ClassProgress[]    @relation("CourseProgress")
+  user            User?              @relation(fields: [userId], references: [id])
+  userId          String?
+
+  @@index([teachingPlanId])
+}
+
+model CourseAttendance {
+  id         String         @id @default(cuid())
+  courseId   String
+  date       Int
+  attendance AttendanceType
+  hoursUsed  Int
+  notes      String
+
+  // Relationships
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@index([courseId])
+}
+
+model ExtraCourseHour {
+  id       String @id @default(cuid())
+  courseId String
+  date     Int
+  hours    Int
+  notes    String
+
+  // Relationships
+  course Course @relation(fields: [courseId], references: [id])
+
+  @@index([courseId])
+}
+
+model TeachingPlan {
+  id        String  @id @default(cuid())
+  course    String
+  courseId  String? @unique
+  createdAt Int
+  updatedAt Int
+
+  // Relationships
+  courseRef Course?
+
+  @@index([courseId])
+}
+
+model ClassProgress {
+  id          String @id @default(cuid())
+  classId     String
+  progress    String
+  lastUpdated Int
+  courseId    String
+
+  // Relationships
+  course Course @relation("CourseProgress", fields: [courseId], references: [id])
+
+  @@index([courseId])
+}
+
+model AIConversation {
+  id         String   @id @default(cuid())
+  title      String
+  modelId    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  context    Json?
+  tags       String[] @default([])
+  isArchived Boolean  @default(false)
+  settings   Json
+  userId     String
+
+  // Relationships
+  user     User        @relation(fields: [userId], references: [id])
+  messages AIMessage[]
+  model    AIModel?    @relation(fields: [modelId], references: [id])
+
+  @@index([userId])
+  @@index([modelId])
+}
+
+model AIMessage {
+  id             String      @id @default(cuid())
+  role           MessageRole
+  content        String
+  timestamp      DateTime    @default(now())
+  metadata       Json?
+  conversationId String
+
+  // Relationships
+  conversation AIConversation @relation(fields: [conversationId], references: [id])
+
+  @@index([conversationId])
+}
+
+model AIModel {
+  id           String   @id @default(cuid())
+  name         String
+  type         String
+  endpoint     String
+  modelName    String
+  description  String?
+  maxTokens    Int
+  temperature  Float
+  systemPrompt String?
+  isDefault    Boolean  @default(false)
+  capabilities String[] @default([])
+  createdAt    DateTime @default(now())
+
+  // Relationships
+  conversations AIConversation[]
+}

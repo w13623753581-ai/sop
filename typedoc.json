@@ -1,0 +1,35 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": [
+    "src/core",
+    "src/ai",
+    "src/services",
+    "src/features"
+  ],
+  "entryPointStrategy": "expand",
+  "out": "docs/api",
+  "name": "SOP 智能系统 API 文档",
+  "includeVersion": true,
+  "exclude": [
+    "**/node_modules/**",
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "**/scripts/**",
+    "**/dist/**",
+    "**/*.js"
+  ],
+  "excludeInternal": false,
+  "excludePrivate": true,
+  "excludeProtected": false,
+  "theme": "default",
+  "sort": [
+    "source-order"
+  ],
+  "validation": {
+    "notExported": false,
+    "invalidLink": true,
+    "notDocumented": false
+  },
+  "skipErrorChecking": true,
+  "tsconfig": "./tsconfig.json"
+}

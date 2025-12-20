@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket连接测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .status {
+            margin: 20px 0;
+            padding: 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .status.connected {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .status.connecting {
+            background-color: #d1ecf1;
+            color: #0c5460;
+        }
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .status.disconnected {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        .logs {
+            margin-top: 20px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+            height: 400px;
+            overflow-y: auto;
+            background-color: #f9f9f9;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-radius: 2px;
+        }
+        .log-entry.info {
+            color: #0c5460;
+        }
+        .log-entry.success {
+            color: #155724;
+        }
+        .log-entry.error {
+            color: #721c24;
+            background-color: #f8d7da;
+        }
+        .log-entry.warn {
+            color: #856404;
+            background-color: #fff3cd;
+        }
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        #connectBtn {
+            background-color: #28a745;
+            color: white;
+        }
+        #disconnectBtn {
+            background-color: #dc3545;
+            color: white;
+        }
+        #testBtn {
+            background-color: #007bff;
+            color: white;
+        }
+        .info-box {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #d1ecf1;
+            border-radius: 4px;
+        }
+        .info-box h3 {
+            margin-top: 0;
+            color: #0c5460;
+        }
+        .info-box ul {
+            margin: 10px 0 0 0;
+            padding-left: 20px;
+        }
+        .info-box li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>WebSocket连接测试</h1>
+        
+        <div class="info-box">
+            <h3>测试配置</h3>
+            <ul>
+                <li><strong>服务器地址:</strong> ws://localhost:3031</li>
+                <li><strong>数据库名称:</strong> sop_db</li>
+                <li><strong>测试功能:</strong> 基本WebSocket连接、AceBase客户端连接</li>
+                <li><strong>日志级别:</strong> 详细日志（包含连接状态变化、错误信息等）</li>
+            </ul>
+        </div>
+        
+        <div class="status" id="status">
+            准备连接...
+        </div>
+        
+        <div class="controls">
+            <button id="connectBtn">连接WebSocket</button>
+            <button id="disconnectBtn">断开连接</button>
+            <button id="testBtn">测试消息</button>
+        </div>
+        
+        <div class="logs" id="logs">
+            <div class="log-entry info">📋 测试页面已加载，等待操作...</div>
+        </div>
+    </div>
+    
+    <script>
+        // 日志显示函数
+        function log(message, type = 'info') {
+            const logsDiv = document.getElementById('logs');
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            logEntry.innerHTML = `<strong>[${new Date().toLocaleTimeString()}]</strong> ${message}`;
+            logsDiv.appendChild(logEntry);
+            logsDiv.scrollTop = logsDiv.scrollHeight;
+        }
+        
+        // 更新状态显示
+        function updateStatus(status, type = 'connecting') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = status;
+            statusDiv.className = `status ${type}`;
+        }
+        
+        // WebSocket实例
+        let ws = null;
+        
+        // 连接按钮事件
+        document.getElementById('connectBtn').addEventListener('click', () => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                log('⚠️ WebSocket已连接，无需重复连接', 'warn');
+                return;
+            }
+            
+            log('🔄 正在连接WebSocket...', 'info');
+            updateStatus('连接中...', 'connecting');
+            
+            try {
+                // 创建WebSocket连接
+                ws = new WebSocket('ws://localhost:3031');
+                
+                // 连接成功事件
+                ws.onopen = () => {
+                    log('✅ WebSocket连接成功！', 'success');
+                    updateStatus('已连接', 'connected');
+                };
+                
+                // 收到消息事件
+                ws.onmessage = (event) => {
+                    log(`📩 收到消息: ${event.data}`, 'info');
+                };
+                
+                // 连接错误事件
+                ws.onerror = (error) => {
+                    log(`❌ WebSocket连接错误: ${error.message || '未知错误'}`, 'error');
+                    updateStatus('连接错误', 'error');
+                    console.error('WebSocket错误详情:', error);
+                };
+                
+                // 连接关闭事件
+                ws.onclose = (event) => {
+                    log(`🔌 WebSocket连接已关闭，代码: ${event.code}，原因: ${event.reason}`, 'warn');
+                    updateStatus('已断开连接', 'disconnected');
+                };
+            } catch (error) {
+                log(`💥 WebSocket连接失败: ${error.message}`, 'error');
+                updateStatus('连接失败', 'error');
+                console.error('WebSocket连接异常:', error);
+            }
+        });
+        
+        // 断开连接按钮事件
+        document.getElementById('disconnectBtn').addEventListener('click', () => {
+            if (ws) {
+                log('🔌 正在断开WebSocket连接...', 'info');
+                ws.close();
+                ws = null;
+            } else {
+                log('⚠️ WebSocket未连接，无需断开', 'warn');
+            }
+        });
+        
+        // 测试消息按钮事件
+        document.getElementById('testBtn').addEventListener('click', () => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                log('⚠️ WebSocket未连接，请先连接', 'warn');
+                return;
+            }
+            
+            const testMessage = JSON.stringify({ type: 'ping', data: 'test' });
+            log(`📤 发送测试消息: ${testMessage}`, 'info');
+            ws.send(testMessage);
+        });
+        
+        // 页面加载时自动连接
+        log('🔄 页面加载完成，5秒后将自动尝试连接...', 'info');
+        setTimeout(() => {
+            document.getElementById('connectBtn').click();
+        }, 5000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,180 @@
+/* FullCalendar自定义样式 */
+.full-calendar-wrapper {
+  width: 100%;
+  height: 100%;
+  min-height: 600px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* 隐藏FullCalendar许可证提示 */
+.fc-license-message {
+  display: none !important;
+}
+
+/* 调整FullCalendar的根元素样式 */
+.fc {
+  font-family: inherit;
+}
+
+/* 日历头部样式 */
+.fc-header-toolbar {
+  background-color: #fff;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+  margin-bottom: 1rem;
+}
+
+/* 日历按钮样式 */
+.fc-button {
+  background-color: #f9fafb !important;
+  color: #374151 !important;
+  border: 1px solid #d1d5db !important;
+  border-radius: 0.375rem !important;
+  padding: 0.375rem 0.75rem !important;
+  font-size: 0.875rem !important;
+  font-weight: 500 !important;
+  transition: all 0.2s ease-in-out !important;
+}
+
+.fc-button:hover {
+  background-color: #f3f4f6 !important;
+  border-color: #9ca3af !important;
+}
+
+.fc-button-primary {
+  background-color: #3b82f6 !important;
+  color: white !important;
+  border-color: #3b82f6 !important;
+}
+
+.fc-button-primary:hover {
+  background-color: #2563eb !important;
+  border-color: #2563eb !important;
+}
+
+/* 日历标题样式 */
+.fc-toolbar-title {
+  font-size: 1.25rem !important;
+  font-weight: 600 !important;
+  color: #1f2937 !important;
+}
+
+/* 日历内容区域 */
+.fc-view-harness {
+  background-color: #fff !important;
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+  margin-bottom: 1rem;
+}
+
+/* 日历网格样式 */
+.fc-theme-standard {
+  background-color: #fff !important;
+}
+
+/* 日历事件样式 */
+.fc-event {
+  border-radius: 0.375rem !important;
+  border: none !important;
+  padding: 0.25rem 0.5rem !important;
+  font-size: 0.875rem !important;
+  font-weight: 500 !important;
+  cursor: pointer !important;
+  transition: opacity 0.2s ease-in-out !important;
+}
+
+.fc-event:hover {
+  opacity: 0.8 !important;
+}
+
+/* 任务事件样式 */
+.task-event {
+  border: 2px solid #e5e7eb !important;
+}
+
+.task-event.priority-high {
+  background-color: #fee2e2 !important;
+  color: #991b1b !important;
+}
+
+.task-event.priority-medium {
+  background-color: #fef3c7 !important;
+  color: #92400e !important;
+}
+
+.task-event.priority-low {
+  background-color: #dbeafe !important;
+  color: #1e40af !important;
+}
+
+.task-event.priority-urgent {
+  background-color: #fecaca !important;
+  color: #991b1b !important;
+}
+
+/* 日历导航箭头 */
+.fc-icon-chevron-left,
+.fc-icon-chevron-right {
+  color: #6b7280 !important;
+}
+
+/* 星期标题样式 */
+.fc-col-header-cell-cushion {
+  padding: 0.5rem !important;
+  font-weight: 600 !important;
+  color: #374151 !important;
+  background-color: #f9fafb !important;
+}
+
+/* 日期单元格样式 */
+.fc-daygrid-day {
+  border: 1px solid #e5e7eb !important;
+}
+
+.fc-day-today {
+  background-color: #fef3c7 !important;
+}
+
+/* 日期数字样式 */
+.fc-daygrid-day-number {
+  padding: 0.25rem !important;
+  font-weight: 500 !important;
+}
+
+/* 搜索框样式 */
+.search-control {
+  margin-right: 1rem;
+  flex: 1;
+  max-width: 300px;
+}
+
+.search-input {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  transition: all 0.2s ease-in-out;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+  .fc-header-toolbar {
+    flex-direction: column !important;
+    gap: 0.5rem !important;
+  }
+  
+  .search-control {
+    max-width: none;
+    margin-right: 0;
+    margin-bottom: 0.5rem;
+  }
+}
