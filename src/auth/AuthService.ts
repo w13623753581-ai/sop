@@ -363,61 +363,67 @@ export class AuthService {
     try {
       // 尝试从服务器获取最新用户信息
       const token = session.token;
-      const response = await fetchAPI<{ user: User }>('/auth/me', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      
-      // 更新本地用户信息
-      const users = await this.getUsers();
-      const userIndex = users.findIndex(u => u.id === response.user.id);
-      if (userIndex >= 0) {
-        users[userIndex] = response.user;
-        await saveData(this.USERS_KEY, users);
-      }
-      
-      return response.user;
-    } catch (serverError) {
-      console.error('服务器获取用户信息失败，尝试本地获取:', serverError);
-      
-      // 服务器请求失败，回退到本地获取
-      const localUser = await this.findUserById(session.userId);
-      if (localUser) {
-        return localUser;
-      }
-      
-      // 如果本地也没有用户信息，尝试从token中提取基本信息
       try {
-        // 从token中解析用户信息
-        const tokenParts = session.token.split('.');
-        if (tokenParts.length === 3) {
-          const payload = JSON.parse(atob(tokenParts[1]));
-          // 创建一个基于token信息的临时用户对象
-          return {
-            id: session.userId,
-            username: payload.username || '用户',
-            email: '',
-            passwordHash: '',
-            createdAt: Date.now(),
-            updatedAt: Date.now(),
-            roles: payload.roles || ['user']
-          };
+        const response = await fetchAPI<{ user: User }>('/auth/me', {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        
+        // 更新本地用户信息
+        const users = await this.getUsers();
+        const userIndex = users.findIndex(u => u.id === response.user.id);
+        if (userIndex >= 0) {
+          users[userIndex] = response.user;
+          await saveData(this.USERS_KEY, users);
         }
-      } catch (tokenError) {
-        console.error('解析token失败，返回基本用户信息:', tokenError);
+        
+        return response.user;
+      } catch (serverError) {
+        console.error('服务器获取用户信息失败，尝试本地获取:', serverError);
+        
+        // 服务器请求失败，回退到本地获取
+        const localUser = await this.findUserById(session.userId);
+        if (localUser) {
+          return localUser;
+        }
+        
+        // 如果本地也没有用户信息，尝试从token中提取基本信息
+        try {
+          // 从token中解析用户信息
+          const tokenParts = session.token.split('.');
+          if (tokenParts.length === 3) {
+            const payload = JSON.parse(atob(tokenParts[1]));
+            // 创建一个基于token信息的临时用户对象
+            return {
+              id: session.userId,
+              username: payload.username || '用户',
+              email: '',
+              passwordHash: '',
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+              roles: payload.roles || ['user']
+            };
+          }
+        } catch (tokenError) {
+          console.error('解析token失败，返回基本用户信息:', tokenError);
+        }
+        
+        // 最后的兜底方案，返回基本用户信息
+        return {
+          id: session.userId,
+          username: '用户',
+          email: '',
+          passwordHash: '',
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          roles: ['user']
+        };
       }
-      
-      // 最后的兜底方案，返回基本用户信息
-      return {
-        id: session.userId,
-        username: '用户',
-        email: '',
-        passwordHash: '',
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-        roles: ['user']
-      };
+    } catch (error) {
+      console.error('获取用户信息时发生意外错误:', error);
+      // 确保在任何情况下都不会抛出错误，而是返回null
+      return null;
     }
   }
   

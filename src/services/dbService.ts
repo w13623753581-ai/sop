@@ -1,7 +1,7 @@
 import { PrismaClient } from '../../generated/prisma/client';
 
 // 创建PrismaClient实例
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({});
 
 /**
  * 数据库服务

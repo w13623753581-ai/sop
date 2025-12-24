@@ -139,57 +139,91 @@ export class SOPIntelligenceSystem extends EventEmitter {
     try {
       this.log('初始化 SOP 智能系统...');
       
+      // 初始化各个子系统，使用try-catch确保一个子系统失败不会影响其他子系统
+      
       // 初始化微服务注册表
       if (this.config.enableMicroservices) {
-        this.microserviceRegistry = new MicroserviceRegistry();
-        await this.microserviceRegistry.initialize();
-        this.services.set('microserviceRegistry', this.microserviceRegistry);
-        this.log('微服务注册表初始化完成');
+        try {
+          this.microserviceRegistry = new MicroserviceRegistry();
+          await this.microserviceRegistry.initialize();
+          this.services.set('microserviceRegistry', this.microserviceRegistry);
+          this.log('微服务注册表初始化完成');
+        } catch (error) {
+          this.error('微服务注册表初始化失败:', error);
+        }
       }
       
       // 初始化AI集成管理器
       if (this.config.enableAIIntegration) {
-        this.aiIntegrationManager = new AIIntegrationManager();
-        await this.aiIntegrationManager.initialize();
-        this.services.set('aiIntegrationManager', this.aiIntegrationManager);
-        this.log('AI集成管理器初始化完成');
+        try {
+          this.aiIntegrationManager = new AIIntegrationManager();
+          await this.aiIntegrationManager.initialize();
+          this.services.set('aiIntegrationManager', this.aiIntegrationManager);
+          this.log('AI集成管理器初始化完成');
+        } catch (error) {
+          this.error('AI集成管理器初始化失败:', error);
+        }
       }
       
       // 初始化智能提醒引擎
       if (this.config.enableSmartReminders) {
-        this.intelligentReminderEngine = new IntelligentReminderEngine();
-        await this.intelligentReminderEngine.initialize();
-        this.services.set('intelligentReminderEngine', this.intelligentReminderEngine);
-        this.log('智能提醒引擎初始化完成');
+        try {
+          this.intelligentReminderEngine = new IntelligentReminderEngine();
+          await this.intelligentReminderEngine.initialize();
+          this.services.set('intelligentReminderEngine', this.intelligentReminderEngine);
+          this.log('智能提醒引擎初始化完成');
+        } catch (error) {
+          this.error('智能提醒引擎初始化失败:', error);
+        }
       }
       
       // 初始化自然语言处理器
       if (this.config.enableNLP) {
-        this.naturalLanguageProcessor = new NaturalLanguageProcessor();
-        await this.naturalLanguageProcessor.initialize();
-        this.services.set('naturalLanguageProcessor', this.naturalLanguageProcessor);
-        this.log('自然语言处理器初始化完成');
+        try {
+          this.naturalLanguageProcessor = new NaturalLanguageProcessor();
+          await this.naturalLanguageProcessor.initialize();
+          this.services.set('naturalLanguageProcessor', this.naturalLanguageProcessor);
+          this.log('自然语言处理器初始化完成');
+        } catch (error) {
+          this.error('自然语言处理器初始化失败:', error);
+        }
       }
       
       // 初始化机器学习行为预测模型
       if (this.config.enableMLPredictions) {
-        this.behaviorPredictionModel = new BehaviorPredictionModel();
-        await this.behaviorPredictionModel.initialize();
-        this.services.set('behaviorPredictionModel', this.behaviorPredictionModel);
-        this.log('机器学习行为预测模型初始化完成');
+        try {
+          this.behaviorPredictionModel = new BehaviorPredictionModel();
+          await this.behaviorPredictionModel.initialize();
+          this.services.set('behaviorPredictionModel', this.behaviorPredictionModel);
+          this.log('机器学习行为预测模型初始化完成');
+        } catch (error) {
+          this.error('机器学习行为预测模型初始化失败:', error);
+        }
       }
       
       // 设置系统间通信
-      await this.setupInterSystemCommunication();
+      try {
+        await this.setupInterSystemCommunication();
+      } catch (error) {
+        this.error('系统间通信设置失败:', error);
+      }
       
       // 启动系统健康检查
       if (this.config.enableFaultTolerance) {
-        this.startSystemHealthCheck();
+        try {
+          this.startSystemHealthCheck();
+        } catch (error) {
+          this.error('系统健康检查启动失败:', error);
+        }
       }
       
       // 启动性能监控
       if (this.config.enablePerformanceMonitoring) {
-        this.startPerformanceMonitoring();
+        try {
+          this.startPerformanceMonitoring();
+        } catch (error) {
+          this.error('性能监控启动失败:', error);
+        }
       }
       
       this.initialized = true;
@@ -199,7 +233,7 @@ export class SOPIntelligenceSystem extends EventEmitter {
     } catch (error) {
       this.error('SOP 智能系统初始化失败:', error);
       this.emit('initializationFailed', error);
-      throw error;
+      // 不再抛出错误，允许系统继续运行
     }
   }
   

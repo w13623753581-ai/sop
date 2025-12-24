@@ -1,6 +1,5 @@
 import { HfInference } from '@huggingface/inference';
-import { LoggerService } from './LoggerService';
-import { loggerService } from './LoggerService';
+import { loggerService, OperationType } from './LoggerService';
 
 // Define model types
 export enum ModelType {
@@ -67,9 +66,9 @@ export class HuggingFaceService {
       this.loadDefaultModels();
       
       this.isInitialized = true;
-      this.logger.info('HuggingFaceService', 'Hugging Face service initialized successfully', 'success');
+      this.logger.info(OperationType.INIT, 'Hugging Face service initialized successfully', 'success');
     } catch (error) {
-      this.logger.error('HuggingFaceService', `Failed to initialize Hugging Face service: ${error}`, 'failure', error as string);
+      this.logger.error(OperationType.INIT, `Failed to initialize Hugging Face service: ${error}`, 'failure', error as string);
       throw error;
     }
   }
@@ -154,7 +153,7 @@ export class HuggingFaceService {
   // Add a new model
   async addModel(model: ModelConfig): Promise<ModelConfig> {
     this.models.set(model.id, model);
-    this.logger.info('HuggingFaceService', `Added model: ${model.name}`, 'success', model);
+    this.logger.info(OperationType.CREATE, `Added model: ${model.name}`, 'success', model);
     return model;
   }
 
@@ -167,7 +166,7 @@ export class HuggingFaceService {
 
     const updatedModel = { ...model, ...updates };
     this.models.set(id, updatedModel);
-    this.logger.info('HuggingFaceService', `Updated model: ${updatedModel.name}`, 'success', updatedModel);
+    this.logger.info(OperationType.UPDATE, `Updated model: ${updatedModel.name}`, 'success', updatedModel);
     return updatedModel;
   }
 
@@ -175,7 +174,7 @@ export class HuggingFaceService {
   async deleteModel(id: string): Promise<boolean> {
     const result = this.models.delete(id);
     if (result) {
-      this.logger.info('HuggingFaceService', `Deleted model with ID: ${id}`, 'success', { id });
+      this.logger.info(OperationType.DELETE, `Deleted model with ID: ${id}`, 'success', { id });
     }
     return result;
   }
@@ -195,7 +194,7 @@ export class HuggingFaceService {
 
     // Set the new default model
     this.models.set(id, { ...model, isDefault: true });
-    this.logger.info('HuggingFaceService', `Set default model: ${model.name}`, 'success', { id });
+    this.logger.info(OperationType.UPDATE, `Set default model: ${model.name}`, 'success', { id });
     return true;
   }
 
@@ -206,14 +205,14 @@ export class HuggingFaceService {
     params?: InferenceParams
   ): Promise<string | null> {
     if (!this.hfInference) {
-      this.logger.error('HuggingFaceService', 'Hugging Face API key not configured', 'failure');
+      this.logger.error(OperationType.OTHER, 'Hugging Face API key not configured', 'failure');
       return null;
     }
 
     try {
       const model = this.models.get(modelId);
       if (!model) {
-        this.logger.error('HuggingFaceService', `Model not found: ${modelId}`, 'failure', { modelId });
+        this.logger.error(OperationType.READ, `Model not found: ${modelId}`, 'failure', { modelId });
         return null;
       }
 
@@ -233,7 +232,7 @@ export class HuggingFaceService {
 
       return result.generated_text;
     } catch (error) {
-      this.logger.error('HuggingFaceService', `Failed to generate text: ${error}`, 'failure', error as string);
+      this.logger.error(OperationType.OTHER, `Failed to generate text: ${error}`, 'failure', error as string);
       return null;
     }
   }
@@ -244,14 +243,14 @@ export class HuggingFaceService {
     text: string
   ): Promise<{ label: string; score: number } | null> {
     if (!this.hfInference) {
-      this.logger.error('HuggingFaceService', 'Hugging Face API key not configured', 'failure');
+      this.logger.error(OperationType.OTHER, 'Hugging Face API key not configured', 'failure');
       return null;
     }
 
     try {
       const model = this.models.get(modelId);
       if (!model) {
-        this.logger.error('HuggingFaceService', `Model not found: ${modelId}`, 'failure', { modelId });
+        this.logger.error(OperationType.READ, `Model not found: ${modelId}`, 'failure', { modelId });
         return null;
       }
 
@@ -262,7 +261,7 @@ export class HuggingFaceService {
 
       return result;
     } catch (error) {
-      this.logger.error('HuggingFaceService', `Failed to analyze sentiment: ${error}`, 'failure', error as string);
+      this.logger.error(OperationType.OTHER, `Failed to analyze sentiment: ${error}`, 'failure', error as string);
       return null;
     }
   }
@@ -274,14 +273,14 @@ export class HuggingFaceService {
     candidateLabels: string[]
   ): Promise<{ labels: string[]; scores: number[] } | null> {
     if (!this.hfInference) {
-      this.logger.error('HuggingFaceService', 'Hugging Face API key not configured', 'failure');
+      this.logger.error(OperationType.OTHER, 'Hugging Face API key not configured', 'failure');
       return null;
     }
 
     try {
       const model = this.models.get(modelId);
       if (!model) {
-        this.logger.error('HuggingFaceService', `Model not found: ${modelId}`, 'failure', { modelId });
+        this.logger.error(OperationType.READ, `Model not found: ${modelId}`, 'failure', { modelId });
         return null;
       }
 
@@ -293,7 +292,7 @@ export class HuggingFaceService {
 
       return { labels: result.labels, scores: result.scores };
     } catch (error) {
-      this.logger.error('HuggingFaceService', `Failed to classify text: ${error}`, 'failure', error as string);
+      this.logger.error(OperationType.OTHER, `Failed to classify text: ${error}`, 'failure', error as string);
       return null;
     }
   }
@@ -304,14 +303,14 @@ export class HuggingFaceService {
     text: string
   ): Promise<number[] | null> {
     if (!this.hfInference) {
-      this.logger.error('HuggingFaceService', 'Hugging Face API key not configured', 'failure');
+      this.logger.error(OperationType.OTHER, 'Hugging Face API key not configured', 'failure');
       return null;
     }
 
     try {
       const model = this.models.get(modelId);
       if (!model) {
-        this.logger.error('HuggingFaceService', `Model not found: ${modelId}`, 'failure', { modelId });
+        this.logger.error(OperationType.READ, `Model not found: ${modelId}`, 'failure', { modelId });
         return null;
       }
 
@@ -322,7 +321,7 @@ export class HuggingFaceService {
 
       return result[0].embedding;
     } catch (error) {
-      this.logger.error('HuggingFaceService', `Failed to generate embedding: ${error}`, 'failure', error as string);
+      this.logger.error(OperationType.OTHER, `Failed to generate embedding: ${error}`, 'failure', error as string);
       return null;
     }
   }
@@ -334,14 +333,14 @@ export class HuggingFaceService {
     params?: InferenceParams
   ): Promise<string | null> {
     if (!this.hfInference) {
-      this.logger.error('HuggingFaceService', 'Hugging Face API key not configured', 'failure');
+      this.logger.error(OperationType.OTHER, 'Hugging Face API key not configured', 'failure');
       return null;
     }
 
     try {
       const model = this.models.get(modelId);
       if (!model) {
-        this.logger.error('HuggingFaceService', `Model not found: ${modelId}`, 'failure', { modelId });
+        this.logger.error(OperationType.READ, `Model not found: ${modelId}`, 'failure', { modelId });
         return null;
       }
 
@@ -356,7 +355,7 @@ export class HuggingFaceService {
 
       return result.summary_text;
     } catch (error) {
-      this.logger.error('HuggingFaceService', `Failed to summarize text: ${error}`, 'failure', error as string);
+      this.logger.error(OperationType.OTHER, `Failed to summarize text: ${error}`, 'failure', error as string);
       return null;
     }
   }

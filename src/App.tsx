@@ -37,12 +37,16 @@ const AppContent: React.FC = () => {
   const [isInitialized, setIsInitialized] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [systemStatus, setSystemStatus] = useState<SystemStatus>({
+    coreServices: false,
+    dataManager: false,
     intelligenceSystem: false,
     microservices: false,
     aiIntegration: false,
     smartReminders: false,
     nlp: false,
-    mlPredictions: false
+    mlPredictions: false,
+    totalServices: 8,
+    initializedServices: 0
   });
 
   // 初始化系统

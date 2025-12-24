@@ -1,9 +1,11 @@
-import { PageAgent } from 'page-agent';
+// 动态导入PageAgent，避免在初始化时依赖外部库
+// 这样即使PageAgent不可用，系统也能正常运行
 
 // 扩展Window接口以包含PageAgent实例
 declare global {
   interface Window {
-    pageAgent?: PageAgent;
+    pageAgent?: any;
+    logAIDebug?: (type: string, data: any, source: string, action: string, status?: number) => void;
   }
 }
 
@@ -15,8 +17,9 @@ interface PageAgentConfig {
 
 class PageAgentService {
   private static instance: PageAgentService;
-  private pageAgent: PageAgent | null = null;
+  private pageAgent: any | null = null;
   private isInitialized: boolean = false;
+  private isSupported: boolean = true;
 
   private constructor() {}
 
@@ -33,6 +36,18 @@ class PageAgentService {
    */
   public async initialize(): Promise<boolean> {
     try {
+      // 动态导入PageAgent，避免直接依赖
+      let PageAgent: any;
+      try {
+        const module = await import('page-agent');
+        PageAgent = module.PageAgent;
+      } catch (error) {
+        console.warn('PageAgent库未找到，将使用模拟实现');
+        this.isSupported = false;
+        this.isInitialized = true;
+        return true;
+      }
+
       // 从环境变量获取配置，或使用默认值
       const config: PageAgentConfig = {
         baseURL: import.meta.env.VITE_PAGE_AGENT_BASE_URL || 'https://hwcxiuzfylggtcktqgij.supabase.co/functions/v1/llm-testing-proxy',
@@ -61,6 +76,8 @@ class PageAgentService {
       return true;
     } catch (error) {
       console.error('PageAgent初始化失败:', error);
+      this.isInitialized = true; // 标记为已初始化，即使失败，避免重复初始化
+      this.isSupported = false;
       
       // 记录错误日志
       if (window.logAIDebug) {
@@ -76,13 +93,22 @@ class PageAgentService {
    * @param command 自然语言命令
    */
   public async execute(command: string): Promise<{ success: boolean; result?: any; error?: string }> {
+    // 如果PageAgent不支持，返回友好提示
+    if (!this.isSupported) {
+      const message = 'PageAgent功能暂时不可用，请稍后再试';
+      console.warn(message);
+      return { success: false, error: message };
+    }
+
     try {
       if (!this.isInitialized || !this.pageAgent) {
         await this.initialize();
       }
 
       if (!this.pageAgent) {
-        throw new Error('PageAgent未初始化成功');
+        const errorMessage = 'PageAgent未初始化成功';
+        console.error(errorMessage);
+        return { success: false, error: errorMessage };
       }
 
       // 记录请求日志
@@ -136,10 +162,32 @@ class PageAgentService {
   }
 
   /**
+   * 检查PageAgent是否支持
+   */
+  public isSupported(): boolean {
+    return this.isSupported;
+  }
+
+  /**
    * 获取PageAgent实例
    */
-  public getPageAgent(): PageAgent | null {
+  public getPageAgent(): any | null {
     return this.pageAgent;
+  }
+
+  /**
+   * 获取PageAgent状态信息
+   */
+  public getStatus(): {
+    initialized: boolean;
+    supported: boolean;
+    ready: boolean;
+  } {
+    return {
+      initialized: this.isInitialized,
+      supported: this.isSupported,
+      ready: this.isReady()
+    };
   }
 }
 

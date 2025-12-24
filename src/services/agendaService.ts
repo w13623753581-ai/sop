@@ -1,6 +1,5 @@
 import { Agenda } from 'agenda';
-import { LoggerService } from './LoggerService';
-import { loggerService } from './LoggerService';
+import { loggerService, OperationType } from './LoggerService';
 
 // Define job types
 export enum JobType {
@@ -50,9 +49,9 @@ export class AgendaService {
       await this.agenda.start();
       this.isInitialized = true;
       
-      this.logger.info('AgendaService', 'Agenda service initialized successfully', 'success');
+      this.logger.info(OperationType.INIT, 'Agenda service initialized successfully', 'success');
     } catch (error) {
-      this.logger.error('AgendaService', `Failed to initialize Agenda service: ${error}`, 'failure', error as string);
+      this.logger.error(OperationType.INIT, `Failed to initialize Agenda service: ${error}`, 'failure', error as string);
       throw error;
     }
   }
@@ -65,11 +64,11 @@ export class AgendaService {
     this.agenda.define(JobType.REMINDER, async (job) => {
       const data = job.attrs.data as JobData;
       try {
-        this.logger.info('AgendaService', `Processing reminder job: ${data.title}`, 'success', data);
+        this.logger.info(OperationType.OTHER, `Processing reminder job: ${data.title}`, 'success', data);
         // Implement reminder logic here
         this.handleReminder(data);
       } catch (error) {
-        this.logger.error('AgendaService', `Failed to process reminder job: ${data.title}`, 'failure', error as string, data);
+        this.logger.error(OperationType.OTHER, `Failed to process reminder job: ${data.title}`, 'failure', error as string, data);
       }
     });
 
@@ -77,11 +76,11 @@ export class AgendaService {
     this.agenda.define(JobType.NOTIFICATION, async (job) => {
       const data = job.attrs.data as JobData;
       try {
-        this.logger.info('AgendaService', `Processing notification job: ${data.title}`, 'success', data);
+        this.logger.info(OperationType.OTHER, `Processing notification job: ${data.title}`, 'success', data);
         // Implement notification logic here
         this.handleNotification(data);
       } catch (error) {
-        this.logger.error('AgendaService', `Failed to process notification job: ${data.title}`, 'failure', error as string, data);
+        this.logger.error(OperationType.OTHER, `Failed to process notification job: ${data.title}`, 'failure', error as string, data);
       }
     });
 
@@ -89,11 +88,11 @@ export class AgendaService {
     this.agenda.define(JobType.TASK_REMINDER, async (job) => {
       const data = job.attrs.data as JobData;
       try {
-        this.logger.info('AgendaService', `Processing task reminder job: ${data.title}`, 'success', data);
+        this.logger.info(OperationType.OTHER, `Processing task reminder job: ${data.title}`, 'success', data);
         // Implement task reminder logic here
         this.handleTaskReminder(data);
       } catch (error) {
-        this.logger.error('AgendaService', `Failed to process task reminder job: ${data.title}`, 'failure', error as string, data);
+        this.logger.error(OperationType.OTHER, `Failed to process task reminder job: ${data.title}`, 'failure', error as string, data);
       }
     });
 
@@ -101,11 +100,11 @@ export class AgendaService {
     this.agenda.define(JobType.EVENT_REMINDER, async (job) => {
       const data = job.attrs.data as JobData;
       try {
-        this.logger.info('AgendaService', `Processing event reminder job: ${data.title}`, 'success', data);
+        this.logger.info(OperationType.OTHER, `Processing event reminder job: ${data.title}`, 'success', data);
         // Implement event reminder logic here
         this.handleEventReminder(data);
       } catch (error) {
-        this.logger.error('AgendaService', `Failed to process event reminder job: ${data.title}`, 'failure', error as string, data);
+        this.logger.error(OperationType.OTHER, `Failed to process event reminder job: ${data.title}`, 'failure', error as string, data);
       }
     });
 
@@ -113,11 +112,11 @@ export class AgendaService {
     this.agenda.define(JobType.DAILY_SUMMARY, async (job) => {
       const data = job.attrs.data as JobData;
       try {
-        this.logger.info('AgendaService', `Processing daily summary job: ${data.title}`, 'success', data);
+        this.logger.info(OperationType.OTHER, `Processing daily summary job: ${data.title}`, 'success', data);
         // Implement daily summary logic here
         this.handleDailySummary(data);
       } catch (error) {
-        this.logger.error('AgendaService', `Failed to process daily summary job: ${data.title}`, 'failure', error as string, data);
+        this.logger.error(OperationType.OTHER, `Failed to process daily summary job: ${data.title}`, 'failure', error as string, data);
       }
     });
 
@@ -125,11 +124,11 @@ export class AgendaService {
     this.agenda.define(JobType.WEEKLY_REPORT, async (job) => {
       const data = job.attrs.data as JobData;
       try {
-        this.logger.info('AgendaService', `Processing weekly report job: ${data.title}`, 'success', data);
+        this.logger.info(OperationType.OTHER, `Processing weekly report job: ${data.title}`, 'success', data);
         // Implement weekly report logic here
         this.handleWeeklyReport(data);
       } catch (error) {
-        this.logger.error('AgendaService', `Failed to process weekly report job: ${data.title}`, 'failure', error as string, data);
+        this.logger.error(OperationType.OTHER, `Failed to process weekly report job: ${data.title}`, 'failure', error as string, data);
       }
     });
   }
@@ -141,16 +140,16 @@ export class AgendaService {
     data: JobData
   ): Promise<string | null> {
     if (!this.agenda || !this.isInitialized) {
-      this.logger.error('AgendaService', 'Agenda service not initialized', 'failure');
+      this.logger.error(OperationType.OTHER, 'Agenda service not initialized', 'failure');
       return null;
     }
 
     try {
       const job = await this.agenda.schedule(when, type, data);
-      this.logger.info('AgendaService', `Scheduled job: ${data.title} for ${when}`, 'success', { ...data, jobId: job.attrs._id });
+      this.logger.info(OperationType.OTHER, `Scheduled job: ${data.title} for ${when}`, 'success', { ...data, jobId: job.attrs._id });
       return job.attrs._id?.toString() || null;
     } catch (error) {
-      this.logger.error('AgendaService', `Failed to schedule job: ${data.title}`, 'failure', error as string, data);
+      this.logger.error(OperationType.OTHER, `Failed to schedule job: ${data.title}`, 'failure', error as string, data);
       return null;
     }
   }
@@ -163,17 +162,17 @@ export class AgendaService {
     options?: { timezone?: string; skipImmediate?: boolean }
   ): Promise<string | null> {
     if (!this.agenda || !this.isInitialized) {
-      this.logger.error('AgendaService', 'Agenda service not initialized', 'failure');
+      this.logger.error(OperationType.OTHER, 'Agenda service not initialized', 'failure');
       return null;
     }
 
     try {
       const jobName = `${type}-${data.userId}-${Date.now()}`;
       const job = await this.agenda.every(interval, jobName, data, options);
-      this.logger.info('AgendaService', `Created recurring job: ${jobName} with interval ${interval}`, 'success', { ...data, jobId: job.attrs._id });
+      this.logger.info(OperationType.OTHER, `Created recurring job: ${jobName} with interval ${interval}`, 'success', { ...data, jobId: job.attrs._id });
       return job.attrs._id?.toString() || null;
     } catch (error) {
-      this.logger.error('AgendaService', `Failed to create recurring job: ${data.title}`, 'failure', error as string, data);
+      this.logger.error(OperationType.OTHER, `Failed to create recurring job: ${data.title}`, 'failure', error as string, data);
       return null;
     }
   }
@@ -181,16 +180,16 @@ export class AgendaService {
   // Cancel a job
   async cancelJob(jobId: string): Promise<number> {
     if (!this.agenda || !this.isInitialized) {
-      this.logger.error('AgendaService', 'Agenda service not initialized', 'failure');
+      this.logger.error(OperationType.OTHER, 'Agenda service not initialized', 'failure');
       return 0;
     }
 
     try {
       const result = await this.agenda.cancel({ _id: jobId });
-      this.logger.info('AgendaService', `Cancelled job: ${jobId}`, 'success', { jobId });
+      this.logger.info(OperationType.OTHER, `Cancelled job: ${jobId}`, 'success', { jobId });
       return result;
     } catch (error) {
-      this.logger.error('AgendaService', `Failed to cancel job: ${jobId}`, 'failure', error as string, { jobId });
+      this.logger.error(OperationType.OTHER, `Failed to cancel job: ${jobId}`, 'failure', error as string, { jobId });
       return 0;
     }
   }
@@ -198,16 +197,16 @@ export class AgendaService {
   // Cancel jobs by query
   async cancelJobs(query: any): Promise<number> {
     if (!this.agenda || !this.isInitialized) {
-      this.logger.error('AgendaService', 'Agenda service not initialized', 'failure');
+      this.logger.error(OperationType.OTHER, 'Agenda service not initialized', 'failure');
       return 0;
     }
 
     try {
       const result = await this.agenda.cancel(query);
-      this.logger.info('AgendaService', `Cancelled jobs matching query`, 'success', { query });
+      this.logger.info(OperationType.OTHER, `Cancelled jobs matching query`, 'success', { query });
       return result;
     } catch (error) {
-      this.logger.error('AgendaService', `Failed to cancel jobs matching query`, 'failure', error as string, { query });
+      this.logger.error(OperationType.OTHER, `Failed to cancel jobs matching query`, 'failure', error as string, { query });
       return 0;
     }
   }
@@ -215,7 +214,7 @@ export class AgendaService {
   // Get all jobs
   async getAllJobs(): Promise<any[]> {
     if (!this.agenda || !this.isInitialized) {
-      this.logger.error('AgendaService', 'Agenda service not initialized', 'failure');
+      this.logger.error(OperationType.OTHER, 'Agenda service not initialized', 'failure');
       return [];
     }
 
@@ -223,7 +222,7 @@ export class AgendaService {
       const jobs = await this.agenda.jobs();
       return jobs;
     } catch (error) {
-      this.logger.error('AgendaService', `Failed to get all jobs`, 'failure', error as string);
+      this.logger.error(OperationType.OTHER, `Failed to get all jobs`, 'failure', error as string);
       return [];
     }
   }
@@ -231,7 +230,7 @@ export class AgendaService {
   // Get jobs by query
   async getJobs(query: any): Promise<any[]> {
     if (!this.agenda || !this.isInitialized) {
-      this.logger.error('AgendaService', 'Agenda service not initialized', 'failure');
+      this.logger.error(OperationType.OTHER, 'Agenda service not initialized', 'failure');
       return [];
     }
 
@@ -239,7 +238,7 @@ export class AgendaService {
       const jobs = await this.agenda.jobs(query);
       return jobs;
     } catch (error) {
-      this.logger.error('AgendaService', `Failed to get jobs matching query`, 'failure', error as string, { query });
+      this.logger.error(OperationType.OTHER, `Failed to get jobs matching query`, 'failure', error as string, { query });
       return [];
     }
   }
@@ -253,9 +252,9 @@ export class AgendaService {
     try {
       await this.agenda.close();
       this.isInitialized = false;
-      this.logger.info('AgendaService', 'Agenda service closed successfully', 'success');
+      this.logger.info(OperationType.OTHER, 'Agenda service closed successfully', 'success');
     } catch (error) {
-      this.logger.error('AgendaService', `Failed to close Agenda service`, 'failure', error as string);
+      this.logger.error(OperationType.OTHER, `Failed to close Agenda service`, 'failure', error as string);
     }
   }
 

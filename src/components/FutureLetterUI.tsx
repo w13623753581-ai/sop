@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './FutureLetterUI.css';
-import { getData, saveData } from '../features/social/utils/DataStoreAccess.js';
-import { getSOPIntelligenceSystem } from '../core/SOPIntelligenceSystem.js';
+import { getData, saveData } from '../features/social/utils/DataStoreAccess';
+import { getSOPIntelligenceSystem } from '../core/SOPIntelligenceSystem';
 
 interface FutureLetter {
   id: string;

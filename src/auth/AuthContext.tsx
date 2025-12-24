@@ -37,23 +37,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       try {
         const isAuthenticated = authService.isAuthenticated();
         if (isAuthenticated) {
-          try {
-            const user = await authService.getCurrentUser();
-            setState(prev => ({
-              ...prev,
-              user,
-              isAuthenticated: true,
-              isLoading: false
-            }));
-          } catch (userError) {
-            console.error('获取用户信息失败，使用会话状态:', userError);
-            // 即使获取用户信息失败，只要会话有效，就认为用户已登录
-            setState(prev => ({
-              ...prev,
-              isAuthenticated: true,
-              isLoading: false
-            }));
-          }
+          // 获取用户信息，不再使用try-catch，因为getCurrentUser方法已经处理了所有错误
+          const user = await authService.getCurrentUser();
+          setState(prev => ({
+            ...prev,
+            user,
+            isAuthenticated: true,
+            isLoading: false
+          }));
         } else {
           setState(prev => ({
             ...prev,

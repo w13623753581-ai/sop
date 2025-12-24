@@ -1,6 +1,5 @@
 import React, { useState, useRef } from 'react';
 import { FileFormat } from './ImportExportButton';
-import { FileProcessor } from '../../core/data/FileProcessor';
 
 // 导入模式类型
 export type ImportMode = 'overwrite' | 'merge' | 'upsert';
@@ -52,8 +51,15 @@ const ImportModal: React.FC<ImportModalProps> = ({
     if (!selectedFile) return;
 
     // 验证文件格式
-    const fileFormat = FileProcessor.validateFileFormat(selectedFile);
-    if (fileFormat !== format) {
+    const isValidFormat = (file: File) => {
+      if (format === 'excel') {
+        return file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
+      } else {
+        return file.name.endsWith(`.${format}`);
+      }
+    };
+
+    if (!isValidFormat(selectedFile)) {
       setError(`请选择${format.toUpperCase()}格式的文件`);
       return;
     }
@@ -62,29 +68,32 @@ const ImportModal: React.FC<ImportModalProps> = ({
     setError('');
     setPreviewData([]);
 
-    // 预览文件内容
+    // 预览文件内容 - 简化处理，直接读取文件内容
     try {
       const reader = new FileReader();
       reader.onload = async (event) => {
           const content = event.target?.result;
-          if (content) {
-            const previewResult = await FileProcessor.importData(content, {
-              format,
-              validate: true,
-              encoding: 'utf-8'
-            });
-
-            if (previewResult.success && previewResult.data) {
-              const data = previewResult.data;
-              if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
-                // 对于对象类型数据（包含多个数据类型），显示第一个数据类型的前10条数据
-                const firstDataType = Object.keys(data)[0];
-                if (firstDataType && Array.isArray(data[firstDataType])) {
-                  setPreviewData(data[firstDataType].slice(0, 10)); // 只预览第一个数据类型的前10条数据
+          if (content && typeof content === 'string') {
+            try {
+              // 仅处理JSON格式的预览，其他格式暂时不预览
+              if (format === 'json') {
+                const parsedData = JSON.parse(content);
+                if (typeof parsedData === 'object' && parsedData !== null) {
+                  if (!Array.isArray(parsedData)) {
+                    // 对于对象类型数据，显示第一个数据类型的前10条数据
+                    const firstDataType = Object.keys(parsedData)[0];
+                    if (firstDataType && Array.isArray(parsedData[firstDataType])) {
+                      setPreviewData(parsedData[firstDataType].slice(0, 10));
+                    }
+                  } else {
+                    // 直接预览数组数据的前10条
+                    setPreviewData(parsedData.slice(0, 10));
+                  }
                 }
-              } else if (Array.isArray(data)) {
-                setPreviewData(data.slice(0, 10)); // 直接预览数组数据的前10条
               }
+            } catch (parseError) {
+              // 解析失败，不显示预览
+              console.log(`无法预览${format.toUpperCase()}文件内容`);
             }
           }
         };

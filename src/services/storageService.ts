@@ -278,6 +278,9 @@ export const clearLocalStorage = (): void => {
   }
 };
 
+// 为了兼容旧代码，添加clearData导出
+export const clearData = clearAllData;
+
 // 导出所有数据
 export const exportAllData = async (): Promise<any> => {
   try {

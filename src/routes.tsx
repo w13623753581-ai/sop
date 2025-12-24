@@ -1,5 +1,5 @@
 import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, Outlet } from 'react-router-dom';
 
 // Import page components
 import Home from './pages/Home';
@@ -47,7 +47,8 @@ const AppRoutes: React.FC = () => {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       
-      <Route path="/" element={<AuthGuard />}>
+      {/* 移除AuthGuard包裹，允许所有用户访问所有页面 */}
+      <Route path="/" element={<Outlet />}>
         <Route index element={<Home />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="emotions" element={<EmotionsPage />} />

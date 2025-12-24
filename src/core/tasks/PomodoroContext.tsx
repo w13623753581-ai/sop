@@ -1,5 +1,5 @@
 // 导入并重新导出拆分后的组件和hooks，保持向后兼容性
-import { PomodoroProvider as PomodoroProviderImpl, usePomodoro as usePomodoroImpl } from './hooks/usePomodoro.tsx';
+import { PomodoroProvider as PomodoroProviderImpl, usePomodoro as usePomodoroImpl } from './hooks/usePomodoro';
 import { PomodoroState, PomodoroAction, PomodoroContextType } from './types/pomodoro';
 
 // 重新导出类型，保持向后兼容性

@@ -1,6 +1,6 @@
 import { DiaryEntry } from '../types';
 import { getData, saveData } from './storageService';
-import { getData as getDataFromStore, saveData as saveDataToStore } from '../features/social/utils/DataStoreAccess.js';
+import { getData as getDataFromStore, saveData as saveDataToStore } from '../features/social/utils/DataStoreAccess';
 
 /**
  * 情绪监测到多年日记单向同步服务

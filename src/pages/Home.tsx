@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DataAnalyticsDashboard from '../components/DataAnalyticsDashboard';
-import { getData } from '../features/social/utils/DataStoreAccess.js';
+import { getData } from '../features/social/utils/DataStoreAccess';
 import ImportExportButton from '../components/import-export/ImportExportButton';
 import ImportModal from '../components/import-export/ImportModal';
 import ExportModal from '../components/import-export/ExportModal';

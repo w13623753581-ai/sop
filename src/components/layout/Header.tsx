@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { LocalDataService } from '@/services/localDataService';
-import { getConversationHistory, getAllConversationHistories } from '@/services/AIService';
 import { useAuth } from '../../auth/useAuth';
 import { sessionManager } from '../../auth/SessionManager';
 import { syncService, SyncStatus } from '../../services/syncService';
 import ConnectionIndicator from '../ConnectionIndicator';
+import CommandPalette from '../CommandPalette';
+import { hotkeyService } from '../../core/HotkeyService';
 
 const Header: React.FC = () => {
   const location = useLocation();
@@ -13,8 +14,6 @@ const Header: React.FC = () => {
   const dataService = LocalDataService.getInstance();
   const { state: { user, isAuthenticated }, logout } = useAuth();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<any[]>([]);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   
   // 服务器连接状态（connected, disconnected, connecting）
@@ -215,36 +214,41 @@ const Header: React.FC = () => {
   };
 
   useEffect(() => {
-    const toggle = () => setPaletteOpen(prev => !prev);
-    window.addEventListener('hotkey:commandPalette.toggle' as any, toggle as any);
-    return () => window.removeEventListener('hotkey:commandPalette.toggle' as any, toggle as any);
+    // 使用hotkeyService注册热键
+    const togglePalette = () => setPaletteOpen(prev => !prev);
+    
+    // 注册Ctrl+K热键
+    hotkeyService.register('Ctrl+K', togglePalette);
+    
+    // 监听自定义事件
+    const handleToggle = () => setPaletteOpen(prev => !prev);
+    window.addEventListener('hotkey:commandPalette.toggle' as any, handleToggle as any);
+    
+    return () => {
+      hotkeyService.unbind('Ctrl+K', togglePalette);
+      window.removeEventListener('hotkey:commandPalette.toggle' as any, handleToggle as any);
+    };
   }, []);
 
-  const runSearch = async (q: string) => {
-    setQuery(q);
-    if (!q.trim()) { setResults([]); return; }
-    const [tasks, conversations] = await Promise.all([
-      dataService.getTaskData(),
-      getAllConversationHistories()
-    ]);
-    const kw = q.toLowerCase();
-    const taskItems = (tasks.success ? tasks.data : []).filter((t: any) => `${t.title || ''}${t.description || ''}`.toLowerCase().includes(kw)).map((t: any) => ({ type: 'task', title: t.title || '未命名任务', data: t }));
-    const convItems = conversations.filter(c => (c.title || '').toLowerCase().includes(kw) || c.messages?.some(m => (m.content || '').toLowerCase().includes(kw))).map((c: any) => ({ type: 'conversation', title: c.title || '未命名对话', data: c }));
-    const pageItems = [
-      { type: 'page', title: '仪表板', path: '/dashboard' },
-      { type: 'page', title: '任务管理', path: '/tasks' },
-      { type: 'page', title: '情绪监测', path: '/emotions' },
-      { type: 'page', title: '番茄钟', path: '/pomodoro' },
-      { type: 'page', title: 'AI助手', path: '/ai-assistant' }
-    ].filter(p => p.title.toLowerCase().includes(kw));
-    setResults([...pageItems, ...taskItems, ...convItems].slice(0, 20));
-  };
-
-  const openItem = (item: any) => {
-    if (item.type === 'page') {
-      navigate(item.path);
-    }
+  // 处理CommandPalette命令执行
+  const handleCommandExecute = (commandId: string, data?: any) => {
     setPaletteOpen(false);
+    
+    switch (commandId) {
+      case 'cmd-toggle-theme':
+        toggleTheme();
+        break;
+      case 'cmd-refresh-data':
+        handleSyncFromServer(true);
+        break;
+      case 'cmd-clear-cache':
+        // 实现清除缓存逻辑
+        console.log('清除缓存');
+        break;
+      default:
+        // 其他命令由CommandPalette组件内部处理
+        break;
+    }
   };
 
   return (
@@ -420,31 +424,12 @@ const Header: React.FC = () => {
         </div>
       </div>
 
-      {paletteOpen && (
-        <div className="fixed inset-0 bg-black/30 z-50" onClick={() => setPaletteOpen(false)}>
-          <div className="absolute left-1/2 top-24 -translate-x-1/2 w-full max-w-2xl bg-white rounded-lg shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="p-3 border-b">
-              <input
-                value={query}
-                onChange={(e) => runSearch(e.target.value)}
-                placeholder="搜索页面/任务/对话... (Ctrl+K)"
-                className="w-full px-3 py-2 border rounded"
-              />
-            </div>
-            <div className="max-h-72 overflow-y-auto">
-              {results.map((r, idx) => (
-                <div key={idx} className="px-4 py-2 hover:bg-gray-100 cursor-pointer" onClick={() => openItem(r)}>
-                  <span className="text-xs text-gray-500 mr-2">{r.type}</span>
-                  <span className="text-sm">{r.title}</span>
-                </div>
-              ))}
-              {results.length === 0 && (
-                <div className="px-4 py-6 text-sm text-gray-500">无结果</div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 使用完整的CommandPalette组件 */}
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onExecute={handleCommandExecute}
+      />
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Line, Bar, Doughnut } from 'react-chartjs-2';
-import { getData, saveData } from "../../features/social/utils/DataStoreAccess.js";
+import { getData, saveData } from "../../features/social/utils/DataStoreAccess";
 import {
   Chart as ChartJS,
   CategoryScale,

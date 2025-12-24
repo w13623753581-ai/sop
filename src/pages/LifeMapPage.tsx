@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import LifeMapUI from '../components/life-map/LifeMapUI';
 import PageAIAssistant from '../components/ai/PageAIAssistant';
-import { getData } from '../features/social/utils/DataStoreAccess.js';
+import { getData } from '../features/social/utils/DataStoreAccess';
 import { callQwenModel } from '../services/AIService';
 import ImportExportButton from '../components/import-export/ImportExportButton';
 import ImportModal from '../components/import-export/ImportModal';

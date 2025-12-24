@@ -2,7 +2,7 @@ import { createContext, useContext, useReducer, ReactNode, useEffect } from 'rea
 import { UnifiedDataService } from '../../unified/UnifiedDataService';
 import { PomodoroState, PomodoroAction, PomodoroContextType } from '../types/pomodoro';
 import { pomodoroReducer, initialState } from '../reducers/pomodoroReducer';
-import { eventBus } from '../../../core/EventBus.ts';
+import { eventBus } from '../../../core/EventBus';
 
 // 创建上下文
 const PomodoroContext = createContext<PomodoroContextType | undefined>(undefined);

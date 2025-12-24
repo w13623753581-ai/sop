@@ -981,8 +981,8 @@ export class SyncService {
     
     let conflict = false;
     
-    // 使用最新的ISO格式时间戳
-    const now = new Date().toISOString();
+    // 使用当前日期对象
+    const now = new Date();
     
     console.log(`📝 [对象冲突解决] 开始处理对象冲突，策略: ${this.syncConfig.conflictResolution}`);
     console.log(`📝 [对象冲突解决] 本地版本: ${localVersion}, 服务器版本: ${serverVersion}`);
@@ -990,7 +990,7 @@ export class SyncService {
     console.log(`📝 [对象冲突解决] 服务器更新时间: ${serverUpdatedAt}`);
     
     // 基于冲突解决策略选择合并方式
-    let mergedData: BaseDataItem;
+    let mergedData: any;
     
     if (this.syncConfig.conflictResolution === 'client_wins') {
       // 客户端优先策略：直接使用本地对象，合并服务器新增字段

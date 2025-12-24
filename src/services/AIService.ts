@@ -1,5 +1,5 @@
 import { Recipe, RecipeIngredient, RecipeStep } from '../types';
-import { AIModelManager } from '../ai/AIModelManager.js';
+import { AIModelManager } from '../ai/AIModelManager';
 
 // AI Assistants Configuration
 export const AI_ASSISTANTS = [
@@ -184,7 +184,7 @@ export const aiRecipeCompletionService: AIRecipeCompletionService = new MockAIRe
 import { DataContextManager } from '../ai/DataContextManager';
 
 // 导入EventEmitter
-import { EventEmitter } from '../utils/EventEmitter.js';
+import { EventEmitter } from '../utils/EventEmitter';
 
 // 核心AI Model Call Function
 export async function callQwenModel(prompt: string, assistantId: string, context?: any): Promise<string> {
